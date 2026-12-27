@@ -419,6 +419,7 @@
     tvTimer: 0,
     tvCooldown: 0,
     botCooldown: 0,
+    extraBought: { tv: 0, bot: 0 },
     spillCooldown: 0,
     scribbleCooldown: 0,
     feverTriggered: false,
@@ -572,6 +573,7 @@
     state.tvTimer = 0;
     state.tvCooldown = 0;
     state.botCooldown = 0;
+    state.extraBought = { tv: 0, bot: 0 };
     state.spillCooldown = 4.5;
     state.scribbleCooldown = 4.0;
     state.feverTriggered = false;
@@ -1556,21 +1558,35 @@
     const isStage25Plus = state.stageConfig && state.stageConfig.stage >= 25;
     const extraTv = (saveData.extraSkills && saveData.extraSkills.tv) || 0;
     const extraBot = (saveData.extraSkills && saveData.extraSkills.bot) || 0;
+    const tvBuyLeft = Math.max(0, 3 - ((state.extraBought && state.extraBought.tv) || 0));
+    const botBuyLeft = Math.max(0, 3 - ((state.extraBought && state.extraBought.bot) || 0));
 
-    const canUseExtraTv = isStage25Plus && extraTv > 0 && state.tvTimer <= 0 && state.tvCooldown > 0;
-    btnSkillTv.disabled = !state.running || state.tvTimer > 0 || (state.tvCooldown > 0 && !canUseExtraTv);
+    const canUseShopTv = isStage25Plus && extraTv > 0 && state.tvTimer <= 0 && state.tvCooldown > 0;
+    const canBuyTvNow = isStage25Plus && !canUseShopTv && tvBuyLeft > 0 && saveData.coins >= 300 && state.tvTimer <= 0 && state.tvCooldown > 0;
+    btnSkillTv.disabled = !state.running || state.tvTimer > 0 || (state.tvCooldown > 0 && !canUseShopTv && !canBuyTvNow);
+    btnSkillTv.classList.toggle("can-buy-extra", Boolean(state.running && (canUseShopTv || canBuyTvNow)));
     cdTv.textContent = state.tvTimer > 0
       ? `사용중 ${Math.ceil(state.tvTimer)}초`
       : state.tvCooldown > 0
-        ? (canUseExtraTv ? `추가(${extraTv}) ${Math.ceil(state.tvCooldown)}초` : `${Math.ceil(state.tvCooldown)}초`)
+        ? canUseShopTv
+          ? `충전(${extraTv}) 즉시`
+          : canBuyTvNow
+            ? `300원 추가(${tvBuyLeft})`
+            : `${Math.ceil(state.tvCooldown)}초`
         : (isStage25Plus && extraTv > 0 ? `준비됨 (+${extraTv})` : "준비됨");
 
-    const canUseExtraBot = isStage25Plus && extraBot > 0 && !state.robot.active && state.botCooldown > 0;
-    btnSkillBot.disabled = !state.running || state.robot.active || (state.botCooldown > 0 && !canUseExtraBot);
+    const canUseShopBot = isStage25Plus && extraBot > 0 && !state.robot.active && state.botCooldown > 0;
+    const canBuyBotNow = isStage25Plus && !canUseShopBot && botBuyLeft > 0 && saveData.coins >= 300 && !state.robot.active && state.botCooldown > 0;
+    btnSkillBot.disabled = !state.running || state.robot.active || (state.botCooldown > 0 && !canUseShopBot && !canBuyBotNow);
+    btnSkillBot.classList.toggle("can-buy-extra", Boolean(state.running && (canUseShopBot || canBuyBotNow)));
     cdBot.textContent = state.robot.active
       ? `사용중 ${Math.ceil(state.robot.timer)}초`
       : state.botCooldown > 0
-        ? (canUseExtraBot ? `추가(${extraBot}) ${Math.ceil(state.botCooldown)}초` : `${Math.ceil(state.botCooldown)}초`)
+        ? canUseShopBot
+          ? `충전(${extraBot}) 즉시`
+          : canBuyBotNow
+            ? `300원 추가(${botBuyLeft})`
+            : `${Math.ceil(state.botCooldown)}초`
         : (isStage25Plus && extraBot > 0 ? `준비됨 (+${extraBot})` : "준비됨");
   }
 
@@ -2014,13 +2030,20 @@
 
   btnSkillTv.addEventListener("click", () => {
     if (!state.running || state.paused || state.tvTimer > 0) return;
-    let usedExtra = false;
+    let extraLabel = "";
     if (state.tvCooldown > 0) {
       if (state.stageConfig.stage >= 25 && (saveData.extraSkills.tv || 0) > 0) {
         saveData.extraSkills.tv -= 1;
         persistSave();
         state.tvCooldown = 0;
-        usedExtra = true;
+        extraLabel = `만화 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.tv}개)`;
+      } else if (state.stageConfig.stage >= 25 && state.extraBought.tv < 3 && saveData.coins >= 300) {
+        saveData.coins -= 300;
+        state.extraBought.tv += 1;
+        persistSave();
+        state.tvCooldown = 0;
+        window.soundManager.playCoinBuy();
+        extraLabel = `300원 만화 틀기 추가 구매! (남은 추가: ${3 - state.extraBought.tv}회)`;
       } else {
         return;
       }
@@ -2033,19 +2056,9 @@
     state.fight.pair = [];
     if (state.boss.active && !state.boss.defeated) {
       state.boss.stunTimer = 3.2;
-      showToast(
-        usedExtra
-          ? `만화 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.tv}개) 태풍이 3초 기절!`
-          : "만화 틀기 성공! 태풍이가 멍때리는 3초간 2배 연타 찬스!",
-        2.5
-      );
+      showToast(extraLabel || "만화 틀기 성공! 태풍이 3초간 2배 연타 찬스!", 2.5);
     } else {
-      showToast(
-        usedExtra
-          ? `만화 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.tv}개) 7초간 방영!`
-          : "몽글삐약 TV 방영! 7초간 조카들이 앉아서 신나게 시청합니다!",
-        2.4
-      );
+      showToast(extraLabel || "몽글삐약 TV 방영! 7초간 조카들이 시청합니다!", 2.4);
     }
     window.soundManager.playTvOn();
     updateHud();
@@ -2053,24 +2066,26 @@
 
   btnSkillBot.addEventListener("click", () => {
     if (!state.running || state.paused || state.robot.active) return;
-    let usedExtra = false;
+    let extraLabel = "";
     if (state.botCooldown > 0) {
       if (state.stageConfig.stage >= 25 && (saveData.extraSkills.bot || 0) > 0) {
         saveData.extraSkills.bot -= 1;
         persistSave();
         state.botCooldown = 0;
-        usedExtra = true;
+        extraLabel = `로봇청소기 충전권 사용! (남은 보유: ${saveData.extraSkills.bot}개)`;
+      } else if (state.stageConfig.stage >= 25 && state.extraBought.bot < 3 && saveData.coins >= 300) {
+        saveData.coins -= 300;
+        state.extraBought.bot += 1;
+        persistSave();
+        state.botCooldown = 0;
+        window.soundManager.playCoinBuy();
+        extraLabel = `300원 로봇청소기 추가 구매! (남은 추가: ${3 - state.extraBought.bot}회)`;
       } else {
         return;
       }
     }
     state.robot = { active: true, x: 225, y: 540, timer: 7.0 };
-    showToast(
-      usedExtra
-        ? `로봇청소기 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.bot}개) 7초간 출동!`
-        : "로봇청소기 출동! 7초간 바닥을 자동으로 정리합니다!",
-      2.2
-    );
+    showToast(extraLabel || "로봇청소기 출동! 7초간 바닥을 정리합니다!", 2.2);
     window.soundManager.playRobotStart();
     updateHud();
   });
