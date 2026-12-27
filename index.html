@@ -15,7 +15,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
-  <link rel="stylesheet" href="style.css?v=20261227_54" />
+  <link rel="stylesheet" href="style.css?v=20261227_56" />
 </head>
 
 <body>
@@ -200,6 +200,21 @@
         </div>
       </section>
 
+      <!-- 오프닝 직후 닉네임 생성 모달 (중복 불가) -->
+      <section id="overlay-nickname" class="overlay hidden">
+        <div class="modal-card nickname-modal-card">
+          <div class="ribbon-banner">보호자 닉네임 등록</div>
+          <h2 class="guide-title">나만의 닉네임을 만들어주세요!</h2>
+          <p class="subtitle compact-sub">최고 단계 &amp; 최고 콤보 순위표에 기록됩니다. (중복 불가)</p>
+          <div class="nickname-input-row">
+            <input id="input-nickname" type="text" maxlength="10" autocomplete="off" placeholder="2~10글자 한글/영문/숫자" />
+            <button id="btn-check-nickname" class="secondary-btn nick-check-btn" type="button">중복 확인</button>
+          </div>
+          <p id="nickname-msg" class="nickname-msg"></p>
+          <button id="btn-save-nickname" class="primary-btn" type="button">닉네임 등록하고 시작하기</button>
+        </div>
+      </section>
+
       <!-- 타이틀 / 보호자 캐릭터 선택 오버레이 (참고 이미지 반영) -->
       <section id="overlay-title" class="overlay hidden">
         <div class="modal-card char-select-card">
@@ -264,6 +279,7 @@
           </div>
 
           <div class="title-footer-btns">
+            <button id="btn-open-ranking-title" class="secondary-btn compact-btn" type="button">순위표</button>
             <button id="btn-open-shop-title" class="secondary-btn compact-btn" type="button">상점 / 도감</button>
             <button id="btn-replay-opening" class="secondary-btn compact-btn" type="button">오프닝</button>
             <button id="btn-open-settings-title" class="secondary-btn compact-btn" type="button">설정</button>
@@ -373,9 +389,25 @@
           <div class="btn-group">
             <button id="btn-next" class="primary-btn" type="button">다음 단계 도전</button>
             <button id="btn-retry" class="secondary-btn" type="button">다시 도전하기</button>
+            <button id="btn-open-ranking-result" class="secondary-btn" type="button">최고 단계 / 콤보 순위표</button>
             <button id="btn-open-shop-result" class="secondary-btn" type="button">상점 / 코스튬 / 도감</button>
             <button id="btn-change-char" class="secondary-btn" type="button">보호자 변경하기</button>
           </div>
+        </div>
+      </section>
+
+      <!-- 순위표 오버레이 (최고 단계 TOP 10 / 최고 콤보 TOP 10) -->
+      <section id="overlay-ranking" class="overlay hidden">
+        <div class="modal-card ranking-modal-card">
+          <h2>명예의 전당 순위표</h2>
+          <div id="ranking-my-summary" class="ranking-my-summary">내 닉네임: -</div>
+          <div class="shop-tabs ranking-tabs">
+            <button class="ranking-tab active" data-rank-tab="stage" type="button">최고 단계 TOP 10</button>
+            <button class="ranking-tab" data-rank-tab="combo" type="button">최고 콤보 TOP 10</button>
+          </div>
+          <div id="ranking-list" class="ranking-list"></div>
+          <div id="ranking-mode-note" class="ranking-mode-note"></div>
+          <button id="btn-close-ranking" class="primary-btn" type="button">닫기</button>
         </div>
       </section>
 
@@ -419,9 +451,10 @@
     </div>
   </div>
 
-  <script src="js/sound.js?v=20261227_54"></script>
-  <script src="js/renderer.js?v=20261227_54"></script>
-  <script src="js/game.js?v=20261227_54"></script>
+  <script src="js/sound.js?v=20261227_56"></script>
+  <script src="js/ranking.js?v=20261227_56"></script>
+  <script src="js/renderer.js?v=20261227_56"></script>
+  <script src="js/game.js?v=20261227_56"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
