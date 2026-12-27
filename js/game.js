@@ -1852,7 +1852,7 @@
 
   btnSound.addEventListener("click", () => {
     const on = window.soundManager.toggle();
-    btnSound.textContent = on ? "켜짐" : "꺼짐";
+    btnSound.textContent = on ? "소리" : "꺼짐";
     btnSound.classList.toggle("off", !on);
     if (on) window.soundManager.playButtonClick();
   });
