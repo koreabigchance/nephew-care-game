@@ -496,7 +496,7 @@
 
     updateHud();
     showToast(cfg.intro, 3.0);
-    window.soundManager.playBgm("normal", true);
+    window.soundManager.playBgm("normal", false);
     if (cfg.hasBoss) {
       setTimeout(() => window.soundManager.playBossAppear(), 250);
     } else if (cfg.hasPuppy) {
@@ -1808,13 +1808,49 @@
   elStage.textContent = `${saveData.stage}단계`;
   elCoins.textContent = `${saveData.coins}원`;
 
-  // 오프닝 영상 제어 (호기심 자막 + 진행 바 + 부드러운 페이드 전환)
+  // 오프닝 영상 제어 (무음 영상 파일에 전용 오프닝 BGM + 타이밍 효과음 연동)
   const OPENING_CAPTIONS = [
     { at: 0, text: "평화로운 주말 오후, 엄빠가 잠시 외출했습니다..." },
     { at: 2.5, text: "그런데... 조카들의 에너지가 폭발하기 시작했다?!" },
     { at: 5.5, text: "엄빠가 돌아오기 전까지 거실을 무사히 지켜내세요!" }
   ];
   let openingClosed = false;
+  let openingSoundOn = false;
+  let lastCaptionIdx = -1;
+
+  function syncOpeningSoundBtn() {
+    if (!openingSoundOn) {
+      btnOpeningSound.textContent = "소리 켜기";
+      btnOpeningSound.classList.remove("unmuted");
+    } else {
+      btnOpeningSound.textContent = "소리 켜짐";
+      btnOpeningSound.classList.add("unmuted");
+    }
+  }
+
+  function enableOpeningSound(fromUserGesture = false) {
+    if (!window.soundManager.enabled) return;
+    window.soundManager.init();
+    openingVideo.muted = false;
+    openingVideo.volume = 0.85;
+    const bgm = window.soundManager.bgmTracks.normal;
+    window.soundManager.desiredBgmKey = "normal";
+    window.soundManager.currentBgmKey = "normal";
+    const p = bgm.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        openingSoundOn = true;
+        syncOpeningSoundBtn();
+        if (fromUserGesture) window.soundManager.playButtonClick();
+      }).catch(() => {
+        openingSoundOn = false;
+        syncOpeningSoundBtn();
+      });
+    } else {
+      openingSoundOn = true;
+      syncOpeningSoundBtn();
+    }
+  }
 
   function finishOpening() {
     if (openingClosed) return;
@@ -1832,62 +1868,57 @@
     }, 380);
   }
 
-  function syncOpeningSoundBtn() {
-    if (openingVideo.muted) {
-      btnOpeningSound.textContent = "소리 켜기";
-      btnOpeningSound.classList.remove("unmuted");
-    } else {
-      btnOpeningSound.textContent = "소리 켜짐";
-      btnOpeningSound.classList.add("unmuted");
-    }
-  }
-
-  function playOpening() {
+  function playOpening(fromUserGesture = false) {
     openingClosed = false;
+    lastCaptionIdx = 0;
     overlayTitle.classList.add("hidden");
     overlayOpening.classList.remove("hidden", "fade-out");
     openingProgressBar.style.width = "0%";
     openingCaption.textContent = OPENING_CAPTIONS[0].text;
-    openingVideo.volume = 0.85;
-    openingVideo.muted = !window.soundManager.enabled;
-    syncOpeningSoundBtn();
+    openingVideo.muted = true;
 
     try {
       openingVideo.currentTime = 0;
-      const p = openingVideo.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(() => {
-          // 브라우저 정책으로 소리 포함 자동재생이 차단되면 음소거로 먼저 재생하고 '소리 켜기' 버튼 강조
-          openingVideo.muted = true;
-          syncOpeningSoundBtn();
-          openingVideo.play().catch(() => {});
-        });
-      }
+      openingVideo.play().catch(() => {});
     } catch (_) {
       // 무시
     }
+
+    // 오프닝 전용 BGM(Naptime_Interrupted) 재생 시도 (브라우저 차단 시 '소리 켜기' 버튼 강조)
+    enableOpeningSound(fromUserGesture);
   }
 
   btnOpeningSound.addEventListener("click", (e) => {
     e.stopPropagation();
-    openingVideo.muted = !openingVideo.muted;
-    openingVideo.volume = 0.85;
-    if (openingVideo.paused) {
-      openingVideo.play().catch(() => {});
+    if (!openingSoundOn) {
+      enableOpeningSound(true);
+    } else {
+      openingSoundOn = false;
+      openingVideo.muted = true;
+      window.soundManager.pauseAllBgm(false);
+      syncOpeningSoundBtn();
     }
-    syncOpeningSoundBtn();
   });
 
   openingVideo.addEventListener("timeupdate", () => {
     const dur = openingVideo.duration || 1;
     const cur = openingVideo.currentTime || 0;
     openingProgressBar.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
-    let cap = OPENING_CAPTIONS[0].text;
-    for (const item of OPENING_CAPTIONS) {
-      if (cur >= item.at) cap = item.text;
+    let idx = 0;
+    for (let i = 0; i < OPENING_CAPTIONS.length; i++) {
+      if (cur >= OPENING_CAPTIONS[i].at) idx = i;
     }
-    if (openingCaption.textContent !== cap) {
-      openingCaption.textContent = cap;
+    if (idx !== lastCaptionIdx) {
+      lastCaptionIdx = idx;
+      openingCaption.textContent = OPENING_CAPTIONS[idx].text;
+      if (openingSoundOn && window.soundManager.enabled) {
+        if (idx === 1) {
+          window.soundManager.playToyThrow();
+          setTimeout(() => window.soundManager.playTickleGiggle(), 140);
+        } else if (idx === 2) {
+          window.soundManager.playGoldenHand();
+        }
+      }
     }
   });
 
@@ -1902,12 +1933,8 @@
     finishOpening();
   });
   openingVideo.addEventListener("click", () => {
-    // 음소거 상태라면 첫 터치로 오프닝 소리를 켜고, 이미 소리가 켜져 있으면 건너뛰기
-    if (openingVideo.muted) {
-      openingVideo.muted = false;
-      openingVideo.volume = 0.85;
-      openingVideo.play().catch(() => {});
-      syncOpeningSoundBtn();
+    if (!openingSoundOn) {
+      enableOpeningSound(true);
     } else {
       window.soundManager.playButtonClick();
       finishOpening();
@@ -1915,11 +1942,11 @@
   });
   btnReplayOpening.addEventListener("click", () => {
     window.soundManager.playButtonClick();
-    playOpening();
+    playOpening(true);
   });
 
   // 최초 진입 시 오프닝 자동 재생
-  playOpening();
+  playOpening(false);
 
   let lastTs = performance.now();
   function loop(ts) {
