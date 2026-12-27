@@ -296,7 +296,7 @@
     fight: { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] },
     tickleCooldown: 0,
     puppy: { active: false, x: 90, y: 470, targetX: 90, targetY: 470, facing: 1, walkPhase: 0, fetchCooldown: 5, carryingToy: null, needRescue: false, rescueTimer: 0, rescueCooldown: 12, peaceBuff: 0 },
-    boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
+    boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, speed: 135, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
     robot: { active: false, x: 225, y: 540, timer: 0 },
     toastTimer: 0,
     idSeq: 1
@@ -438,6 +438,9 @@
       rescueCooldown: 10.0,
       peaceBuff: 0
     };
+    // 단계가 올라갈수록 태풍이 이동 속도가 빨라져 클릭 난이도 상승 (4단계: 135 -> 5단계: 168 -> 이후 +28/단계, 최대 290)
+    const bossStageOffset = Math.max(0, cfg.stage - 4);
+    const bossSpeed = Math.min(290, 135 + bossStageOffset * 33);
     state.boss = {
       active: Boolean(cfg.hasBoss),
       defeated: false,
@@ -445,6 +448,7 @@
       y: 310,
       targetX: 290,
       targetY: 360,
+      speed: bossSpeed,
       walkPhase: 0,
       hp: 12,
       maxHp: 12,
@@ -876,13 +880,13 @@
         const bdx = b.targetX - b.x;
         const bdy = b.targetY - b.y;
         const bdist = Math.hypot(bdx, bdy);
-        if (bdist > 8) {
-          b.walkPhase += dt * 13;
-          b.x += (bdx / bdist) * 108 * dt;
-          b.y += (bdy / bdist) * 108 * dt;
+        if (bdist > 10) {
+          b.walkPhase += dt * (b.speed * 0.11);
+          b.x += (bdx / bdist) * b.speed * dt;
+          b.y += (bdy / bdist) * b.speed * dt;
         } else {
-          b.targetX = 75 + Math.random() * 260;
-          b.targetY = 275 + Math.random() * 200;
+          b.targetX = 68 + Math.random() * 274;
+          b.targetY = 265 + Math.random() * 220;
         }
 
         b.actionTimer -= dt;
@@ -1181,16 +1185,20 @@
         window.soundManager.playBossHit();
 
         if (b.hp <= 0) {
+          const bx = b.x;
+          const by = b.y;
           b.defeated = true;
-          b.x = 68;
-          b.y = 256;
+          b.active = false;
+          b.hypeTimer = 0;
           addStat("bosses", 1);
-          awardInstantCoins(250, 225, 240);
+          awardInstantCoins(250, bx, by - 28);
           state.messGauge = Math.max(0, state.messGauge - 25);
           state.cryGauge = Math.max(0, state.cryGauge - 25);
-          addParticles(225, 290, "#ffd24c", 24);
-          showToast("보스 태풍이 항복! 대박 수고비 +250원!", 2.8);
-          registerCombo(b.x, b.y);
+          addParticles(bx, by, "#ffffff", 18);
+          addParticles(bx, by - 10, "#ffd24c", 16);
+          addFloatText(bx, by - 50, "태풍이 항복! 퇴장!", "#218c74");
+          showToast("보스 태풍이 퇴장! 대박 수고비 +250원!", 2.6);
+          registerCombo(bx, by);
           window.soundManager.playBossDefeat();
         } else {
           addFloatText(b.x, b.y - 48, dmg > 1 ? "꿀밤 2배! 진정해!" : "꿀밤! 진정해!", "#e63946");
