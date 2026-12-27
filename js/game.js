@@ -241,7 +241,8 @@
     { id: "fight1", name: "평화주의자", desc: "조카 형제 싸움 화해시키기", stat: "fights", target: 1, reward: 80 },
     { id: "tickle1", name: "간지럼 고수", desc: "황금 장난꾸러기 진정시키기", stat: "tickles", target: 1, reward: 80 },
     { id: "puppy1", name: "콩이 수호자", desc: "조카로부터 반려견 콩이 구출하기", stat: "puppies", target: 1, reward: 80 },
-    { id: "boss1", name: "태풍이 제압", desc: "개구쟁이 보스 태풍이 진정시키기", stat: "bosses", target: 1, reward: 120 }
+    { id: "boss1", name: "태풍이 제압", desc: "개구쟁이 보스 태풍이 진정시키기", stat: "bosses", target: 1, reward: 120 },
+    { id: "ara1", name: "아라 낙서 방어", desc: "12단계+ 중간 보스 아라의 화면 낙서 모두 지우기", stat: "aras", target: 1, reward: 150 }
   ];
 
   const CARETAKERS = {
@@ -340,7 +341,7 @@
       upgrades: { mop: 0, magnet: 0, tv: 0 },
       costumes: [],
       equippedCostumes: { head: null, face: null, neck: null, back: null },
-      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0 },
+      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0, aras: 0 },
       claimedCodex: []
     };
   }
@@ -424,6 +425,8 @@
     eventGapTimer: 0,
     puppy: { active: false, x: 90, y: 470, targetX: 90, targetY: 470, facing: 1, walkPhase: 0, fetchCooldown: 5, carryingToy: null, needRescue: false, rescueTimer: 0, rescueCooldown: 12, peaceBuff: 0 },
     boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, speed: 135, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
+    ara: { active: false, x: -80, y: 360, timer: 0, sprayTimer: 0, cooldown: 0 },
+    screenPaints: [],
     robot: { active: false, x: 225, y: 540, timer: 0 },
     toastTimer: 0,
     idSeq: 1
@@ -442,6 +445,7 @@
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: true,
+      hasAra: stageNum >= 12,
       hasVideoCall: true,
       videoTargetMess: Math.max(32, 36 - Math.floor(extra / 2)),
       bossHp: Math.min(20, 13 + extra),
@@ -454,7 +458,10 @@
       spillCooldown: Math.max(5.5, 7.5 - extra * 0.25),
       scribbleCooldown: Math.max(5.5, 7.5 - extra * 0.25),
       rewardBase: 540 + extra * 80,
-      intro: `${stageNum}단계 (${Math.min(55, 42 + extra * 2)}초): 콩이와 함께 초고속 태풍이 & 조카들을 막아내세요!`
+      intro:
+        stageNum >= 12
+          ? `${stageNum}단계 [중간 보스 아라 출현]: 화면 페인트 낙서를 클릭해 지우세요!`
+          : `${stageNum}단계 (${Math.min(55, 42 + extra * 2)}초): 콩이와 함께 초고속 태풍이 & 조카들을 막아내세요!`
     };
   }
 
@@ -591,6 +598,15 @@
       stunTimer: 0,
       hypeTimer: 0
     };
+    state.ara = {
+      active: false,
+      x: -80,
+      y: 350,
+      timer: 0,
+      sprayTimer: 0,
+      cooldown: cfg.hasAra ? 7.5 : 999
+    };
+    state.screenPaints = [];
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
 
     // 단계가 올라갈수록 조카들의 이동 속도 완만하게 가속 (+7%/단계, 최대 1.85배)
@@ -1101,6 +1117,54 @@
       }
     }
 
+    // 4-4. 12단계+ 중간 보스 '낙서 대장 아라' 전체 화면 페인트 테러 AI
+    if (state.stageConfig.hasAra) {
+      const a = state.ara;
+      if (a.active) {
+        a.timer -= dt;
+        a.x += 220 * dt;
+        a.sprayTimer -= dt;
+        if (a.sprayTimer <= 0 && state.screenPaints.length < 5) {
+          a.sprayTimer = 0.42;
+          const kinds = ["roller", "splat", "doodle"];
+          state.screenPaints.push({
+            id: state.idSeq++,
+            kind: kinds[state.screenPaints.length % kinds.length],
+            x: 85 + Math.random() * 280,
+            y: 160 + Math.random() * 340,
+            angle: (Math.random() - 0.5) * 0.45,
+            hp: 2,
+            maxHp: 2,
+            hitAnim: 0
+          });
+          window.soundManager.playAraSpray();
+        }
+        if (a.timer <= 0 || a.x > 520) {
+          a.active = false;
+        }
+      } else if (state.screenPaints.length === 0 && state.timeLeft > 8) {
+        a.cooldown -= dt;
+        if (a.cooldown <= 0) {
+          a.active = true;
+          a.x = -50;
+          a.y = 320 + Math.random() * 90;
+          a.timer = 2.4;
+          a.sprayTimer = 0.25;
+          a.cooldown = 16.5;
+          showToast("중간 보스 아라 출현! 화면 페인트 낙서를 클릭해 지우세요!", 2.6);
+          window.soundManager.playAraAppear();
+        }
+      }
+    }
+
+    // 전체 화면 페인트 낙서 방치 시 난장판 소폭 상승 및 피격 애니메이션 감소
+    if (state.screenPaints.length > 0) {
+      state.messGauge = Math.min(100, state.messGauge + state.screenPaints.length * 0.75 * dt);
+      state.screenPaints.forEach((p) => {
+        if (p.hitAnim > 0) p.hitAnim = Math.max(0, p.hitAnim - dt * 4);
+      });
+    }
+
     // 조카 AI 업데이트
     let cryingCount = state.fight.active ? 2.0 : 0;
     state.nephews.forEach((n, idx) => {
@@ -1280,6 +1344,8 @@
     state.dragItem = null;
     state.videoCall.active = false;
     state.fight.active = false;
+    state.ara.active = false;
+    state.screenPaints = [];
     window.soundManager.stopBgm();
     updateHud();
 
@@ -1372,6 +1438,47 @@
     state.pointer.y = pos.y;
     state.pointer.lastX = pos.x;
     state.pointer.lastY = pos.y;
+
+    // -1. 최우선 레이어: 12단계+ 중간 보스 '아라' 본체 퇴치 또는 전체 화면 페인트 낙서 클릭 지우기!
+    if (state.ara.active && Math.hypot(pos.x - state.ara.x, pos.y - state.ara.y) < 62) {
+      const ax = state.ara.x;
+      const ay = state.ara.y;
+      state.ara.active = false;
+      awardInstantCoins(50, ax, ay - 46);
+      addParticles(ax, ay, "#ff6b9d", 14);
+      addFloatText(ax, ay - 22, "아라: 앗 잡혔다!", "#d63384");
+      registerCombo(ax, ay);
+      window.soundManager.playBossHit();
+      return;
+    }
+
+    if (state.screenPaints.length > 0) {
+      const oneTap = state.goldenHandTimer > 0 || saveData.upgrades.mop >= 4;
+      for (let i = state.screenPaints.length - 1; i >= 0; i--) {
+        const p = state.screenPaints[i];
+        if (Math.hypot(pos.x - p.x, pos.y - p.y) < 68) {
+          p.hp -= oneTap ? 2 : 1;
+          p.hitAnim = 1.0;
+          addParticles(p.x, p.y, "#ffffff", 8);
+          addParticles(p.x, p.y, "#ffd93d", 5);
+          window.soundManager.playEraserRub();
+          if (p.hp <= 0) {
+            state.screenPaints.splice(i, 1);
+            addFloatText(p.x, p.y - 16, "페인트 싹!", "#218c74");
+            registerCombo(p.x, p.y);
+            window.soundManager.playClean();
+            if (state.screenPaints.length === 0) {
+              addStat("aras", 1);
+              awardInstantCoins(120, 225, 240);
+              state.messGauge = Math.max(0, state.messGauge - 6);
+              showToast("아라의 화면 낙서 완전 제거! 보너스 +120원!", 2.4);
+              window.soundManager.playCoinBuy();
+            }
+          }
+          return;
+        }
+      }
+    }
 
     // 0-0. 반려견 '콩이' 구출 터치!
     if (state.puppy.active && state.puppy.needRescue) {
