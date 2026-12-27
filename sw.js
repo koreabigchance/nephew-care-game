@@ -1,4 +1,4 @@
-const CACHE_NAME = "nephew-care-pwa-v9";
+const CACHE_NAME = "nephew-care-pwa-v10";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -6,6 +6,7 @@ const CORE_ASSETS = [
   "./manifest.json",
   "./privacy.html",
   "./js/sound.js",
+  "./js/ranking.js",
   "./js/renderer.js",
   "./js/game.js",
   "./assets/icons/icon-192.png",
