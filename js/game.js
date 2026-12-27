@@ -1132,15 +1132,16 @@
       }
       if (a.active) {
         a.timer -= dt;
-        a.x += 195 * dt;
+        a.x += 148 * dt;
+        a.y += Math.sin(state.elapsed * 5.2) * 32 * dt;
         // 움직이면서 무지개 페인트 물방울 파티클 흩날림
-        if (Math.random() < 0.45) {
+        if (Math.random() < 0.55) {
           const pColors = ["#ff6b9d", "#ffd93d", "#4ecdc4", "#a29bfe"];
-          addParticles(a.x + 25, a.y - 25, pColors[Math.floor(Math.random() * pColors.length)], 2);
+          addParticles(a.x + 35, a.y - 30, pColors[Math.floor(Math.random() * pColors.length)], 2);
         }
         a.sprayTimer -= dt;
         if (a.sprayTimer <= 0 && state.screenPaints.length < 5) {
-          a.sprayTimer = 0.42;
+          a.sprayTimer = 0.55;
           const kinds = ["roller", "splat", "doodle"];
           state.screenPaints.push({
             id: state.idSeq++,
@@ -1154,17 +1155,17 @@
           });
           window.soundManager.playAraSpray();
         }
-        if (a.timer <= 0 || a.x > 520) {
+        if (a.timer <= 0 || a.x > 530) {
           a.active = false;
         }
       } else if (state.screenPaints.length === 0 && state.timeLeft > 8) {
         a.cooldown -= dt;
         if (a.cooldown <= 0) {
           a.active = true;
-          a.x = -50;
-          a.y = 320 + Math.random() * 90;
-          a.timer = 2.4;
-          a.sprayTimer = 0.25;
+          a.x = -40;
+          a.y = 330 + Math.random() * 70;
+          a.timer = 3.5;
+          a.sprayTimer = 0.35;
           a.cooldown = 16.5;
           showToast("중간 보스 아라 출현! 화면 페인트 낙서를 클릭해 지우세요!", 2.6);
           window.soundManager.playAraAppear();
