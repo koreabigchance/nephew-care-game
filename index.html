@@ -152,8 +152,34 @@
         </div>
       </footer>
 
+      <!-- 게임 오프닝 영상 오버레이 -->
+      <section id="overlay-opening" class="overlay opening-overlay">
+        <div class="opening-stage">
+          <video
+            id="opening-video"
+            src="assets/video/Edit_silent_2D_animation_text_c92e3116_1080p.mp4"
+            autoplay
+            muted
+            playsinline
+            preload="auto"
+          ></video>
+          <div class="opening-vignette"></div>
+          <div class="opening-top-bar">
+            <span class="opening-pill">OPENING STORY</span>
+            <button id="btn-skip-opening" class="opening-skip-btn" type="button">건너뛰기</button>
+          </div>
+          <div class="opening-bottom">
+            <div id="opening-caption" class="opening-caption">평화로운 주말 오후, 엄빠가 잠시 외출했습니다...</div>
+            <div class="opening-progress-track">
+              <div id="opening-progress-bar" class="opening-progress-bar"></div>
+            </div>
+            <button id="btn-tap-opening" class="opening-tap-hint" type="button">화면을 터치해 돌봄 시작하기</button>
+          </div>
+        </div>
+      </section>
+
       <!-- 타이틀 / 보호자 캐릭터 선택 오버레이 (참고 이미지 반영) -->
-      <section id="overlay-title" class="overlay">
+      <section id="overlay-title" class="overlay hidden">
         <div class="modal-card char-select-card">
           <div class="title-logo-wrap">
             <h1 class="game-title">조카를 부탁해!</h1>
@@ -163,9 +189,11 @@
 
           <div class="char-grid">
             <!-- 남성 캐릭터: 삼촌 -->
-            <div class="char-card" data-caretaker="uncle">
+            <div class="char-card char-card-left" data-caretaker="uncle">
               <div class="char-art-box">
-                <img class="char-img" src="assets/images/caretaker_uncle.png" alt="삼촌 일러스트" />
+                <img class="char-img uncle-motion" src="assets/images/caretaker_uncle.png" alt="삼촌 일러스트" />
+                <span class="char-sparkle sp-1"></span>
+                <span class="char-sparkle sp-2"></span>
               </div>
               <div class="char-name-pill uncle-pill">삼촌</div>
               <div class="char-role">청소 &amp; 수습형</div>
@@ -187,9 +215,11 @@
             </div>
 
             <!-- 여성 캐릭터: 고모 -->
-            <div class="char-card" data-caretaker="aunt">
+            <div class="char-card char-card-right" data-caretaker="aunt">
               <div class="char-art-box">
-                <img class="char-img" src="assets/images/caretaker_aunt.png" alt="고모 일러스트" />
+                <img class="char-img aunt-motion" src="assets/images/caretaker_aunt.png" alt="고모 일러스트" />
+                <span class="char-sparkle sp-1"></span>
+                <span class="char-sparkle sp-2"></span>
               </div>
               <div class="char-name-pill aunt-pill">고모</div>
               <div class="char-role">간식 &amp; 진정형</div>
@@ -212,7 +242,8 @@
           </div>
 
           <div class="title-footer-btns">
-            <button id="btn-open-shop-title" class="secondary-btn compact-btn" type="button">상점 / 코스튬 / 도감</button>
+            <button id="btn-open-shop-title" class="secondary-btn compact-btn" type="button">상점 / 도감</button>
+            <button id="btn-replay-opening" class="secondary-btn compact-btn" type="button">오프닝</button>
             <button id="btn-open-settings-title" class="secondary-btn compact-btn" type="button">설정</button>
           </div>
         </div>
