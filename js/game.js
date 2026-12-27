@@ -1124,16 +1124,21 @@
       }
     }
 
-    // 4-4. 12단계+ 중간 보스 '낙서 대장 아라' 전체 화면 페인트 테러 AI
+    // 4-4. 12단계+ 중간 보스 '낙서 대장 아라' 전체 화면 페인트 테러 AI (단계별 도망/살포 가속)
     if (state.stageConfig.hasAra) {
       const a = state.ara;
+      const araLv = Math.max(0, state.stageConfig.stage - 12);
+      const araSpeed = Math.min(320, 148 + araLv * 20);
+      const sprayInterval = Math.max(0.22, 0.55 - araLv * 0.04);
+      const waveFreq = Math.min(8.5, 5.2 + araLv * 0.35);
+
       if (a.caughtTimer > 0) {
         a.caughtTimer = Math.max(0, a.caughtTimer - dt);
       }
       if (a.active) {
         a.timer -= dt;
-        a.x += 148 * dt;
-        a.y += Math.sin((3.5 - a.timer) * 5.2) * 32 * dt;
+        a.x += araSpeed * dt;
+        a.y += Math.sin((3.5 - a.timer) * waveFreq) * 32 * dt;
         // 움직이면서 무지개 페인트 물방울 파티클 흩날림
         if (Math.random() < 0.55) {
           const pColors = ["#ff6b9d", "#ffd93d", "#4ecdc4", "#a29bfe"];
@@ -1141,7 +1146,7 @@
         }
         a.sprayTimer -= dt;
         if (a.sprayTimer <= 0 && state.screenPaints.length < 5) {
-          a.sprayTimer = 0.55;
+          a.sprayTimer = sprayInterval;
           const kinds = ["roller", "splat", "doodle"];
           state.screenPaints.push({
             id: state.idSeq++,
@@ -1165,8 +1170,8 @@
           a.x = -40;
           a.y = 330 + Math.random() * 70;
           a.timer = 3.5;
-          a.sprayTimer = 0.35;
-          a.cooldown = 16.5;
+          a.sprayTimer = Math.max(0.18, 0.35 - araLv * 0.02);
+          a.cooldown = Math.max(11.5, 16.5 - araLv * 0.6);
           showToast("중간 보스 아라 출현! 화면 페인트 낙서를 클릭해 지우세요!", 2.6);
           window.soundManager.playAraAppear();
         }
