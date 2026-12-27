@@ -1818,21 +1818,34 @@
   let openingSoundOn = false;
   let lastCaptionIdx = -1;
 
+  const iconSoundOn = btnOpeningSound.querySelector(".icon-sound-on");
+  const iconSoundOff = btnOpeningSound.querySelector(".icon-sound-off");
+
   function syncOpeningSoundBtn() {
     if (!openingSoundOn) {
-      btnOpeningSound.textContent = "소리 켜기";
       btnOpeningSound.classList.remove("unmuted");
+      iconSoundOn.classList.add("hidden");
+      iconSoundOff.classList.remove("hidden");
     } else {
-      btnOpeningSound.textContent = "소리 켜짐";
       btnOpeningSound.classList.add("unmuted");
+      iconSoundOn.classList.remove("hidden");
+      iconSoundOff.classList.add("hidden");
+    }
+  }
+
+  function ensureVideoPlaying() {
+    openingVideo.muted = true;
+    openingVideo.playsInline = true;
+    if (openingVideo.paused && !openingClosed) {
+      openingVideo.play().catch(() => {});
     }
   }
 
   function enableOpeningSound(fromUserGesture = false) {
     if (!window.soundManager.enabled) return;
     window.soundManager.init();
-    openingVideo.muted = false;
-    openingVideo.volume = 0.85;
+    // 영상 자체는 무음이므로 브라우저 자동재생 차단을 피하기 위해 항상 muted 유지
+    ensureVideoPlaying();
     const bgm = window.soundManager.bgmTracks.normal;
     window.soundManager.desiredBgmKey = "normal";
     window.soundManager.currentBgmKey = "normal";
@@ -1876,6 +1889,7 @@
     openingProgressBar.style.width = "0%";
     openingCaption.textContent = OPENING_CAPTIONS[0].text;
     openingVideo.muted = true;
+    openingVideo.playsInline = true;
 
     try {
       openingVideo.currentTime = 0;
@@ -1884,17 +1898,18 @@
       // 무시
     }
 
-    // 오프닝 전용 BGM(Naptime_Interrupted) 재생 시도 (브라우저 차단 시 '소리 켜기' 버튼 강조)
     enableOpeningSound(fromUserGesture);
   }
 
+  openingVideo.addEventListener("canplay", ensureVideoPlaying);
+
   btnOpeningSound.addEventListener("click", (e) => {
     e.stopPropagation();
+    ensureVideoPlaying();
     if (!openingSoundOn) {
       enableOpeningSound(true);
     } else {
       openingSoundOn = false;
-      openingVideo.muted = true;
       window.soundManager.pauseAllBgm(false);
       syncOpeningSoundBtn();
     }
