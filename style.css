@@ -921,6 +921,25 @@ body {
   backdrop-filter: blur(4px);
 }
 
+.opening-sound-btn {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1.8px solid #ffd24c;
+  background: rgba(242, 168, 24, 0.9);
+  color: #3d2200;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  animation: tapPulse 1.3s ease-in-out infinite;
+}
+
+.opening-sound-btn.unmuted {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(44, 34, 28, 0.65);
+  color: #fff3c4;
+  animation: none;
+}
+
 .opening-skip-btn {
   padding: 6px 14px;
   border-radius: 999px;
