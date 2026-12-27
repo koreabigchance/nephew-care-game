@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="color-scheme" content="light only" />
   <meta name="theme-color" content="#f5c156" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -14,7 +15,7 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png" />
-  <link rel="stylesheet" href="style.css?v=20261227_43" />
+  <link rel="stylesheet" href="style.css?v=20261227_46" />
 </head>
 
 <body>
@@ -25,7 +26,7 @@
         <div class="hud-top">
           <div class="badge stage-badge" id="hud-stage">1단계</div>
           <div class="timer-box" id="timer-box">
-            <span class="timer-label">엄빠 귀가까지</span>
+            <span class="timer-label">조카엄빠 귀가까지</span>
             <div class="timer-row">
               <svg class="hud-svg" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="13" r="8" fill="#fff5e6" stroke="#c85a44" stroke-width="2.2" />
@@ -43,7 +44,7 @@
               </svg>
               <span id="hud-coins">0원</span>
             </div>
-            <button id="btn-sound" class="icon-btn" type="button" title="소리 켜기/끄기">소리 켜짐</button>
+            <button id="btn-sound" class="icon-btn" type="button" title="소리 켜기/끄기">소리</button>
             <button id="btn-settings" class="icon-btn settings-btn" type="button" title="일시정지 및 설정">
               <svg class="gear-svg" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7Z" fill="none" stroke="#4d3522"
@@ -418,9 +419,9 @@
     </div>
   </div>
 
-  <script src="js/sound.js?v=20261227_43"></script>
-  <script src="js/renderer.js?v=20261227_43"></script>
-  <script src="js/game.js?v=20261227_43"></script>
+  <script src="js/sound.js?v=20261227_46"></script>
+  <script src="js/renderer.js?v=20261227_46"></script>
+  <script src="js/game.js?v=20261227_46"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
