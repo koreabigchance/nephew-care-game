@@ -2,103 +2,177 @@
 (function () {
   const STORAGE_KEY = "nephew_care_save_v1";
 
-  // 단계별 정밀 밸런스 곡선 (1단계 입문 -> 2단계 이벤트 -> 3단계 주방/콩이 -> 4단계 첫 보스 -> 5단계+ 심화)
+  // 1~9단계 순차 해금 로드맵 (5단계 시아 / 7단계 보스 태풍이 / 9단계 반려견 콩이) + 앞 단계 짧은 귀가시간
   const STAGE_CONFIGS = [
     {
       stage: 1,
       theme: "living",
-      duration: 30,
+      duration: 20,
       nephews: ["minjun"],
       hasPuppy: false,
       hasBoss: false,
       hasVideoCall: false,
-      actionInterval: 2.8,
+      actionInterval: 2.7,
       messRate: 1.0,
       maxSpills: 1,
-      maxScribbles: 1,
+      maxScribbles: 0,
       spillCooldown: 10.0,
       scribbleCooldown: 10.0,
-      rewardBase: 120,
-      intro: "1단계 [거실]: 8콤보를 쌓아 황금손을 발동해 보세요!"
+      rewardBase: 110,
+      intro: "1단계 [거실 20초]: 첫째 민준의 장난감 폭격을 빠르게 정리하세요!"
     },
     {
       stage: 2,
       theme: "living",
-      duration: 35,
+      duration: 22,
+      nephews: ["minjun", "dohyun"],
+      hasPuppy: false,
+      hasBoss: false,
+      hasVideoCall: false,
+      actionInterval: 3.1,
+      messRate: 1.05,
+      maxSpills: 2,
+      maxScribbles: 0,
+      spillCooldown: 9.0,
+      scribbleCooldown: 10.0,
+      rewardBase: 150,
+      snackBonus: 15,
+      intro: "2단계 [거실 22초]: 둘째 도현 합류! 간식과 주스 얼룩을 챙기세요!"
+    },
+    {
+      stage: 3,
+      theme: "kitchen",
+      duration: 25,
       nephews: ["minjun", "dohyun"],
       hasPuppy: false,
       hasBoss: false,
       hasVideoCall: true,
       videoTargetMess: 42,
-      actionInterval: 3.1,
+      actionInterval: 3.0,
       messRate: 1.1,
       maxSpills: 2,
-      maxScribbles: 1,
-      spillCooldown: 9.0,
-      scribbleCooldown: 9.0,
-      rewardBase: 180,
-      snackBonus: 15,
-      intro: "2단계 [거실]: 도현 합류! 형제 싸움과 영상통화 주의!"
-    },
-    {
-      stage: 3,
-      theme: "kitchen",
-      duration: 40,
-      nephews: ["minjun", "dohyun", "sia"],
-      hasPuppy: true,
-      hasBoss: false,
-      hasVideoCall: true,
-      videoTargetMess: 40,
-      actionInterval: 3.5,
-      messRate: 1.18,
-      maxSpills: 2,
-      maxScribbles: 2,
+      maxScribbles: 0,
       spillCooldown: 8.5,
-      scribbleCooldown: 8.5,
-      rewardBase: 260,
-      intro: "3단계 [주방]: 반려견 콩이 합류! 콩이를 지켜주고 함께 정리하세요!"
+      scribbleCooldown: 10.0,
+      rewardBase: 200,
+      intro: "3단계 [주방 25초]: 주방 테마 오픈! 엄빠 영상통화 점검을 통과하세요!"
     },
     {
       stage: 4,
       theme: "kitchen",
-      duration: 42,
-      nephews: ["minjun", "dohyun", "sia"],
-      hasPuppy: true,
-      hasBoss: true,
-      bossHp: 10,
-      bossSpeed: 130,
-      bossActionInterval: 6.4,
+      duration: 28,
+      nephews: ["minjun", "dohyun"],
+      hasPuppy: false,
+      hasBoss: false,
       hasVideoCall: true,
       videoTargetMess: 40,
-      actionInterval: 3.6,
-      messRate: 1.22,
+      actionInterval: 2.9,
+      messRate: 1.14,
       maxSpills: 2,
-      maxScribbles: 2,
+      maxScribbles: 0,
       spillCooldown: 8.5,
-      scribbleCooldown: 8.0,
-      rewardBase: 380,
-      intro: "4단계 [보스전]: 개구쟁이 대장 '태풍이' 등장! 연타해 퇴장시키세요!"
+      scribbleCooldown: 10.0,
+      rewardBase: 240,
+      intro: "4단계 [주방 28초]: 노트북 컴퓨터 위험물 등장! 빠르게 막아내세요!"
     },
     {
       stage: 5,
       theme: "kidsroom",
-      duration: 45,
+      duration: 32,
       nephews: ["minjun", "dohyun", "sia"],
-      hasPuppy: true,
-      hasBoss: true,
-      bossHp: 12,
-      bossSpeed: 165,
-      bossActionInterval: 5.6,
+      hasPuppy: false,
+      hasBoss: false,
+      hasVideoCall: true,
+      videoTargetMess: 40,
+      actionInterval: 3.4,
+      messRate: 1.18,
+      maxSpills: 2,
+      maxScribbles: 2,
+      spillCooldown: 8.5,
+      scribbleCooldown: 8.0,
+      rewardBase: 300,
+      intro: "5단계 [아이방 32초]: 꼬마 화가 시아 합류! 벽 낙서를 톡톡 지우세요!"
+    },
+    {
+      stage: 6,
+      theme: "kidsroom",
+      duration: 35,
+      nephews: ["minjun", "dohyun", "sia"],
+      hasPuppy: false,
+      hasBoss: false,
       hasVideoCall: true,
       videoTargetMess: 38,
       actionInterval: 3.2,
+      messRate: 1.22,
+      maxSpills: 2,
+      maxScribbles: 2,
+      spillCooldown: 8.0,
+      scribbleCooldown: 8.0,
+      rewardBase: 350,
+      intro: "6단계 [아이방 35초]: 스탠드 에어컨 위험물 등장! 찬바람 주의!"
+    },
+    {
+      stage: 7,
+      theme: "living",
+      duration: 38,
+      nephews: ["minjun", "dohyun", "sia"],
+      hasPuppy: false,
+      hasBoss: true,
+      bossHp: 10,
+      bossSpeed: 135,
+      bossActionInterval: 6.2,
+      hasVideoCall: true,
+      videoTargetMess: 38,
+      actionInterval: 3.3,
+      messRate: 1.24,
+      maxSpills: 2,
+      maxScribbles: 2,
+      spillCooldown: 8.0,
+      scribbleCooldown: 8.0,
+      rewardBase: 420,
+      intro: "7단계 [보스전 38초]: 개구쟁이 대장 '태풍이' 첫 등장! 연타해 퇴장시키세요!"
+    },
+    {
+      stage: 8,
+      theme: "kitchen",
+      duration: 40,
+      nephews: ["minjun", "dohyun", "sia"],
+      hasPuppy: false,
+      hasBoss: true,
+      bossHp: 12,
+      bossSpeed: 155,
+      bossActionInterval: 5.8,
+      hasVideoCall: true,
+      videoTargetMess: 36,
+      actionInterval: 3.1,
+      messRate: 1.28,
+      maxSpills: 3,
+      maxScribbles: 3,
+      spillCooldown: 7.5,
+      scribbleCooldown: 7.5,
+      rewardBase: 470,
+      intro: "8단계 [주방 40초]: 바닥 동전 삼킴 위험 등장! 태풍이와 동시 방어!"
+    },
+    {
+      stage: 9,
+      theme: "kidsroom",
+      duration: 42,
+      nephews: ["minjun", "dohyun", "sia"],
+      hasPuppy: true,
+      hasBoss: true,
+      bossHp: 13,
+      bossSpeed: 170,
+      bossActionInterval: 5.5,
+      hasVideoCall: true,
+      videoTargetMess: 36,
+      actionInterval: 3.0,
       messRate: 1.32,
       maxSpills: 3,
       maxScribbles: 3,
       spillCooldown: 7.5,
       scribbleCooldown: 7.5,
-      rewardBase: 460,
-      intro: "5단계 [아이방]: 빨라진 태풍이와 대환장 파티를 막아내세요!"
+      rewardBase: 540,
+      intro: "9단계 [아이방 42초]: 수호 반려견 '콩이' 합류! 콩이를 지키며 함께 버티세요!"
     }
   ];
 
@@ -309,7 +383,8 @@
     paused: false,
     stageConfig: STAGE_CONFIGS[0],
     equippedCostumes: { ...saveData.equippedCostumes },
-    timeLeft: 30,
+    timeLeft: 20,
+    feverThreshold: 10,
     messGauge: 0,
     cryGauge: 0,
     combo: 0,
@@ -355,23 +430,23 @@
     return {
       stage: stageNum,
       theme: themes[(stageNum - 1) % themes.length],
-      duration: 45 + Math.min(8, extra * 1.5),
+      duration: Math.min(55, 42 + extra * 2),
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: true,
       hasVideoCall: true,
-      videoTargetMess: Math.max(32, 38 - Math.floor(extra / 2)),
-      bossHp: Math.min(20, 12 + extra),
-      bossSpeed: Math.min(240, 160 + extra * 14),
-      bossActionInterval: Math.max(4.4, 5.6 - extra * 0.15),
-      actionInterval: Math.max(2.15, 3.3 - extra * 0.14),
-      messRate: Math.min(1.65, 1.18 + extra * 0.05),
+      videoTargetMess: Math.max(32, 36 - Math.floor(extra / 2)),
+      bossHp: Math.min(20, 13 + extra),
+      bossSpeed: Math.min(245, 170 + extra * 14),
+      bossActionInterval: Math.max(4.4, 5.5 - extra * 0.15),
+      actionInterval: Math.max(2.15, 3.0 - extra * 0.14),
+      messRate: Math.min(1.65, 1.32 + extra * 0.05),
       maxSpills: 3,
       maxScribbles: 3,
-      spillCooldown: Math.max(5.5, 7.8 - extra * 0.25),
-      scribbleCooldown: Math.max(5.5, 7.8 - extra * 0.25),
-      rewardBase: 460 + extra * 80,
-      intro: `${stageNum}단계: 빠른 조카들과 태풍이 등장! 화분과 위험물을 막아내세요!`
+      spillCooldown: Math.max(5.5, 7.5 - extra * 0.25),
+      scribbleCooldown: Math.max(5.5, 7.5 - extra * 0.25),
+      rewardBase: 540 + extra * 80,
+      intro: `${stageNum}단계 (${Math.min(55, 42 + extra * 2)}초): 콩이와 함께 초고속 태풍이 & 조카들을 막아내세요!`
     };
   }
 
@@ -447,6 +522,7 @@
     state.running = true;
     state.paused = false;
     state.timeLeft = cfg.duration;
+    state.feverThreshold = cfg.duration <= 25 ? 10 : cfg.duration <= 30 ? 12 : 15;
     state.messGauge = 0;
     state.cryGauge = 0;
     state.combo = 0;
@@ -777,13 +853,13 @@
     if (state.eventGapTimer > 0) state.eventGapTimer = Math.max(0, state.eventGapTimer - dt);
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
 
-    // 엄빠 영상통화 불시 점검 (2단계 이상 라운드 중반 1회 발동)
-    const callTriggerTime = Math.max(17, state.stageConfig.duration * 0.56);
+    // 엄빠 영상통화 불시 점검 (라운드 중반 1회 발동)
+    const callTriggerTime = Math.max(state.feverThreshold + 2, state.stageConfig.duration * 0.62);
     if (
       state.stageConfig.hasVideoCall &&
       !state.videoCallTriggered &&
       state.timeLeft <= callTriggerTime &&
-      state.timeLeft > 15
+      state.timeLeft > state.feverThreshold
     ) {
       const targetMess = state.stageConfig.videoTargetMess || 38;
       state.videoCallTriggered = true;
@@ -813,12 +889,12 @@
       }
     }
 
-    // 귀가 15초 전 피버타임
-    if (state.timeLeft <= 15 && !state.feverTriggered) {
+    // 귀가 임박 피버타임 (단계 길이에 따라 10초/12초/15초 전 발동)
+    if (state.timeLeft <= state.feverThreshold && !state.feverTriggered) {
       state.feverTriggered = true;
       window.soundManager.playFeverStart();
       window.soundManager.playBgm("fever", true);
-      showToast("엄빠 귀가 15초 전! 서둘러 정리하세요!", 2.4);
+      showToast(`엄빠 귀가 ${state.feverThreshold}초 전! 서둘러 정리하세요!`, 2.4);
     }
     const curSec = Math.ceil(state.timeLeft);
     if (curSec <= 5 && curSec > 0 && curSec !== state.lastTickSec) {
@@ -1227,7 +1303,7 @@
   function updateHud() {
     elStage.textContent = `${state.stageConfig.stage}단계`;
     const secs = Math.ceil(state.timeLeft);
-    const isUrgent = secs <= 15 && state.running;
+    const isUrgent = secs <= state.feverThreshold && state.running;
     elTimer.textContent = `${secs}초`;
     elTimer.classList.toggle("urgent", isUrgent);
     elTimerBox.classList.toggle("urgent", isUrgent);
@@ -1672,7 +1748,7 @@
     overlayPause.classList.add("hidden");
     if (state.running && state.paused) {
       state.paused = false;
-      const bgmKey = state.timeLeft <= 15 ? "fever" : "normal";
+      const bgmKey = state.timeLeft <= state.feverThreshold ? "fever" : "normal";
       window.soundManager.playBgm(bgmKey, false);
     }
   }
