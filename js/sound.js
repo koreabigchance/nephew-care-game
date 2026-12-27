@@ -448,6 +448,38 @@ class SoundManager {
     this.playTone(460, 0.14, "sine", 0.1, 780, 0.04);
   }
 
+  // 20단계+ 깜짝 정전 (전원 툭 꺼지는 소리)
+  playBlackout() {
+    this.playNoise(0.08, "bandpass", 900, 2.0, 0.18, 0);
+    this.playTone(260, 0.28, "sawtooth", 0.11, 75, 0.03);
+  }
+
+  // 20단계+ 전등 스위치 딸깍 불 켜기
+  playLightOn() {
+    this.playNoise(0.05, "highpass", 2200, 2.5, 0.16, 0);
+    this.playTone(587, 0.09, "triangle", 0.13, 880, 0.04);
+    this.playTone(880, 0.14, "sine", 0.12, 1175, 0.11);
+  }
+
+  // 20단계+ 현관 초인종 '띵~ 동~'
+  playDoorbell() {
+    this.playTone(784, 0.22, "sine", 0.16, null, 0);
+    this.playTone(659, 0.36, "sine", 0.16, null, 0.2);
+  }
+
+  // 25단계+ 막내 아기 지우 딸랑이 / 까르르 웃음
+  playBabyRattle() {
+    this.playNoise(0.09, "highpass", 4200, 1.8, 0.12, 0);
+    this.playTone(920, 0.07, "sine", 0.11, 1240, 0.02);
+  }
+
+  playBabyGiggle() {
+    const notes = [880, 1046, 1175, 1397];
+    notes.forEach((n, i) => {
+      this.playTone(n, 0.08, "sine", 0.13, n * 1.08, i * 0.07);
+    });
+  }
+
   // 스테이지 클리어 팡파레
   playWin() {
     const notes = [523, 659, 784, 1046, 1319];
