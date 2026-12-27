@@ -435,6 +435,19 @@ class SoundManager {
     });
   }
 
+  // 중간 보스 아라 출현 경고 징글
+  playAraAppear() {
+    this.playTone(587, 0.09, "sawtooth", 0.08, 740, 0);
+    this.playTone(740, 0.09, "sawtooth", 0.08, 880, 0.09);
+    this.playTone(988, 0.14, "triangle", 0.14, 1175, 0.18);
+  }
+
+  // 중간 보스 아라 스프레이 & 페인트 롤러 치익~ 소리
+  playAraSpray() {
+    this.playNoise(0.22, "highpass", 2600, 1.4, 0.15, 0);
+    this.playTone(460, 0.14, "sine", 0.1, 780, 0.04);
+  }
+
   // 스테이지 클리어 팡파레
   playWin() {
     const notes = [523, 659, 784, 1046, 1319];
