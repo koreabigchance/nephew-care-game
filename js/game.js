@@ -116,11 +116,26 @@
     }
   ];
 
+  const COSTUME_SLOTS = {
+    head: "머리",
+    face: "얼굴",
+    neck: "목/리본",
+    back: "등/날개"
+  };
+
   const COSTUME_DEFS = [
-    { id: "dino", name: "초록 공룡 모자", desc: "조카들 머리에 귀여운 공룡 뿔 모자 착용", cost: 220 },
-    { id: "bunny", name: "분홍 토끼 머리띠", desc: "쫑긋 솟은 토끼 귀 머리띠 착용", cost: 220 },
-    { id: "shades", name: "별빛 선글라스", desc: "장난꾸러기 힙합 별빛 선글라스 착용", cost: 300 },
-    { id: "crown", name: "황금 미니 왕관", desc: "반짝이는 꼬마 대장 황금 왕관 착용", cost: 380 }
+    { id: "dino", slot: "head", name: "초록 공룡 모자", desc: "[머리] 귀여운 공룡 뿔 모자 착용", cost: 220 },
+    { id: "bunny", slot: "head", name: "분홍 토끼 머리띠", desc: "[머리] 쫑긋 솟은 토끼 귀 머리띠", cost: 220 },
+    { id: "bear_hat", slot: "head", name: "아기 곰돌이 비니", desc: "[머리] 포근한 갈색 곰돌이 귀 모자", cost: 260 },
+    { id: "cat_ears", slot: "head", name: "치즈 고양이 귀", desc: "[머리] 쫑긋 주황 고양이 귀 머리띠", cost: 260 },
+    { id: "crown", slot: "head", name: "황금 미니 왕관", desc: "[머리] 반짝이는 꼬마 대장 왕관", cost: 380 },
+    { id: "shades", slot: "face", name: "별빛 선글라스", desc: "[얼굴] 장난꾸러기 힙합 선글라스", cost: 300 },
+    { id: "glasses", slot: "face", name: "동글이 뿔테 안경", desc: "[얼굴] 똑똑해 보이는 동그란 안경", cost: 240 },
+    { id: "blush_star", slot: "face", name: "반짝이 볼 스티커", desc: "[얼굴] 양 볼에 붙이는 별 스티커", cost: 200 },
+    { id: "bowtie", slot: "neck", name: "빨간 나비넥타이", desc: "[목/리본] 턱 아래 앙증맞은 나비넥타이", cost: 240 },
+    { id: "scarf", slot: "neck", name: "몽글 노란 스카프", desc: "[목/리본] 따뜻하고 귀여운 목도리", cost: 260 },
+    { id: "angel_wings", slot: "back", name: "하얀 천사 날개", desc: "[등/날개] 팔랑팔랑 움직이는 천사 날개", cost: 420 },
+    { id: "mini_cape", slot: "back", name: "슈퍼 히어로 망토", desc: "[등/날개] 펄럭이는 하늘색 미니 망토", cost: 400 }
   ];
 
   const CODEX_DEFS = [
@@ -220,7 +235,7 @@
       caretaker: "uncle",
       upgrades: { mop: 0, magnet: 0, tv: 0 },
       costumes: [],
-      equippedCostume: null,
+      equippedCostumes: { head: null, face: null, neck: null, back: null },
       stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0 },
       claimedCodex: []
     };
@@ -232,6 +247,11 @@
       if (raw) {
         const p = JSON.parse(raw);
         const base = defaultSave();
+        const eq = { ...base.equippedCostumes, ...(p.equippedCostumes || {}) };
+        if (p.equippedCostume) {
+          const oldDef = COSTUME_DEFS.find((c) => c.id === p.equippedCostume);
+          if (oldDef && !eq[oldDef.slot]) eq[oldDef.slot] = oldDef.id;
+        }
         return {
           ...base,
           stage: p.stage || 1,
@@ -239,7 +259,7 @@
           caretaker: p.caretaker === "aunt" ? "aunt" : "uncle",
           upgrades: { ...base.upgrades, ...(p.upgrades || {}) },
           costumes: Array.isArray(p.costumes) ? p.costumes : [],
-          equippedCostume: p.equippedCostume || null,
+          equippedCostumes: eq,
           stats: { ...base.stats, ...(p.stats || {}) },
           claimedCodex: Array.isArray(p.claimedCodex) ? p.claimedCodex : []
         };
@@ -265,7 +285,7 @@
     running: false,
     paused: false,
     stageConfig: STAGE_CONFIGS[0],
-    equippedCostume: saveData.equippedCostume,
+    equippedCostumes: { ...saveData.equippedCostumes },
     timeLeft: 30,
     messGauge: 0,
     cryGauge: 0,
@@ -394,7 +414,7 @@
     window.soundManager.init();
     const cfg = getStageConfig(stageNum);
     state.stageConfig = cfg;
-    state.equippedCostume = saveData.equippedCostume;
+    state.equippedCostumes = { ...saveData.equippedCostumes };
     state.running = true;
     state.paused = false;
     state.timeLeft = cfg.duration;
@@ -1605,7 +1625,7 @@
     state.running = false;
     state.paused = false;
     state.dragItem = null;
-    state.equippedCostume = null;
+    state.equippedCostumes = { head: null, face: null, neck: null, back: null };
     state.stageConfig = STAGE_CONFIGS[0];
     state.timeLeft = STAGE_CONFIGS[0].duration;
     state.messGauge = 0;
@@ -1673,12 +1693,13 @@
     } else if (tab === "costumes") {
       COSTUME_DEFS.forEach((c) => {
         const owned = saveData.costumes.includes(c.id);
-        const equipped = saveData.equippedCostume === c.id;
+        const equipped = saveData.equippedCostumes[c.slot] === c.id;
+        const slotName = COSTUME_SLOTS[c.slot] || "";
         const row = document.createElement("div");
         row.className = "shop-item";
         row.innerHTML = `
           <div class="shop-item-info">
-            <h4>${c.name}</h4>
+            <h4>[${slotName}] ${c.name}</h4>
             <p>${c.desc}</p>
           </div>
         `;
@@ -1688,8 +1709,8 @@
         if (equipped) {
           btn.textContent = "착용 중 (해제)";
           btn.addEventListener("click", () => {
-            saveData.equippedCostume = null;
-            state.equippedCostume = null;
+            saveData.equippedCostumes[c.slot] = null;
+            state.equippedCostumes = { ...saveData.equippedCostumes };
             persistSave();
             window.soundManager.playButtonClick();
             openShop("costumes");
@@ -1697,8 +1718,9 @@
         } else if (owned) {
           btn.textContent = "착용하기";
           btn.addEventListener("click", () => {
-            saveData.equippedCostume = c.id;
-            state.equippedCostume = c.id;
+            // 같은 부위는 교체, 다른 부위는 동시 겹쳐 착용 유지!
+            saveData.equippedCostumes[c.slot] = c.id;
+            state.equippedCostumes = { ...saveData.equippedCostumes };
             persistSave();
             window.soundManager.playClean();
             openShop("costumes");
@@ -1710,8 +1732,8 @@
             if (saveData.coins < c.cost) return;
             saveData.coins -= c.cost;
             saveData.costumes.push(c.id);
-            saveData.equippedCostume = c.id;
-            state.equippedCostume = c.id;
+            saveData.equippedCostumes[c.slot] = c.id;
+            state.equippedCostumes = { ...saveData.equippedCostumes };
             persistSave();
             window.soundManager.playCoinBuy();
             elCoins.textContent = `${saveData.coins}원`;
@@ -1823,7 +1845,8 @@
     { at: 5.5, text: "엄빠가 돌아오기 전까지 거실을 무사히 지켜내세요!" }
   ];
   let openingClosed = false;
-  let openingSoundOn = false;
+  let openingSoundOn = true;
+  let openingAudioUnlocked = false;
   let lastCaptionIdx = -1;
 
   const iconSoundOn = btnOpeningSound.querySelector(".icon-sound-on");
@@ -1851,8 +1874,9 @@
 
   function enableOpeningSound(fromUserGesture = false) {
     if (!window.soundManager.enabled) return;
+    openingSoundOn = true;
+    syncOpeningSoundBtn();
     window.soundManager.init();
-    // 영상 자체는 무음이므로 브라우저 자동재생 차단을 피하기 위해 항상 muted 유지
     ensureVideoPlaying();
     const bgm = window.soundManager.bgmTracks.normal;
     window.soundManager.desiredBgmKey = "normal";
@@ -1860,18 +1884,25 @@
     const p = bgm.play();
     if (p && typeof p.then === "function") {
       p.then(() => {
-        openingSoundOn = true;
-        syncOpeningSoundBtn();
+        openingAudioUnlocked = true;
         if (fromUserGesture) window.soundManager.playButtonClick();
       }).catch(() => {
-        openingSoundOn = false;
-        syncOpeningSoundBtn();
+        // 브라우저 자동재생 정책으로 첫 터치까지 보류된 경우: UI는 켜짐 유지하고 첫 터치에 자동 해제
+        openingAudioUnlocked = false;
       });
     } else {
-      openingSoundOn = true;
-      syncOpeningSoundBtn();
+      openingAudioUnlocked = true;
     }
   }
+
+  // 브라우저가 최초 로드 시 오디오를 보류한 경우, 사용자의 첫 입력 시 즉시 오프닝 소리 자동 시작
+  function unlockOpeningAudioOnce() {
+    if (!openingClosed && openingSoundOn && !openingAudioUnlocked) {
+      enableOpeningSound(false);
+    }
+  }
+  window.addEventListener("pointerdown", unlockOpeningAudioOnce, { passive: true });
+  window.addEventListener("keydown", unlockOpeningAudioOnce, { passive: true });
 
   function finishOpening() {
     if (openingClosed) return;
