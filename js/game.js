@@ -1,11 +1,12 @@
-// 조카를 부탁해! 핵심 게임 엔진 (전체 난이도 밸런스 완화 + 낙서 클릭 지우기)
+// 조카를 부탁해! 핵심 게임 엔진 (콤보/황금손, 돌발 이벤트, 3종 공간 테마, 코스튬 & 도감)
 (function () {
   const STORAGE_KEY = "nephew_care_save_v1";
 
-  // 짧고 굵은 템포(30초~45초)로 지루함을 없애고 피버타임 몰입도 극대화
+  // 단계별 테마(거실 -> 주방 -> 아이방) & 돌발 조건 구성
   const STAGE_CONFIGS = [
     {
       stage: 1,
+      theme: "living",
       duration: 30,
       nephews: ["minjun"],
       actionInterval: 3.5,
@@ -15,10 +16,11 @@
       spillCooldown: 11.0,
       scribbleCooldown: 10.0,
       rewardBase: 120,
-      intro: "1단계(30초): 민준의 장난감 폭격을 정리하세요!"
+      intro: "1단계 [거실]: 8콤보를 쌓아 황금손을 발동해 보세요!"
     },
     {
       stage: 2,
+      theme: "living",
       duration: 35,
       nephews: ["minjun", "dohyun"],
       actionInterval: 3.9,
@@ -28,10 +30,12 @@
       spillCooldown: 9.5,
       scribbleCooldown: 10.0,
       rewardBase: 180,
-      intro: "2단계(35초): 도현 합류! 주스는 톡톡 눌러 흡수하세요!"
+      snackBonus: 15,
+      intro: "2단계 [거실]: 도현 합류! 형제 싸움과 영상통화 주의!"
     },
     {
       stage: 3,
+      theme: "kitchen",
       duration: 40,
       nephews: ["minjun", "dohyun", "sia"],
       actionInterval: 4.3,
@@ -41,10 +45,11 @@
       spillCooldown: 9.0,
       scribbleCooldown: 9.0,
       rewardBase: 260,
-      intro: "3단계(40초): 시아 등장! 벽 낙서도 톡톡 눌러 지우세요!"
+      intro: "3단계 [주방 테마 오픈]: 시아 등장! 벽 낙서도 톡톡 지우세요!"
     },
     {
       stage: 4,
+      theme: "kitchen",
       duration: 45,
       nephews: ["minjun", "dohyun", "sia"],
       actionInterval: 3.7,
@@ -53,30 +58,29 @@
       maxScribbles: 3,
       spillCooldown: 8.5,
       scribbleCooldown: 8.0,
-      rewardBase: 350,
-      intro: "4단계(45초): 대환장 파티! 실수 없이 거실을 지키세요!"
+      rewardBase: 360,
+      intro: "4단계 [주방 대소동]: 보너스 수고비 증액! 황금손을 노리세요!"
+    },
+    {
+      stage: 5,
+      theme: "kidsroom",
+      duration: 45,
+      nephews: ["minjun", "dohyun", "sia"],
+      actionInterval: 3.4,
+      messRate: 1.12,
+      maxSpills: 3,
+      maxScribbles: 3,
+      spillCooldown: 8.0,
+      scribbleCooldown: 7.5,
+      rewardBase: 440,
+      intro: "5단계 [아이방 오픈]: 명절 대환장 파티! 모든 이벤트 총출동!"
     }
   ];
 
   const NEPHEW_TEMPLATES = {
-    minjun: {
-      key: "minjun",
-      name: "민준",
-      specialty: "toy",
-      speed: 74
-    },
-    dohyun: {
-      key: "dohyun",
-      name: "도현",
-      specialty: "snack",
-      speed: 58
-    },
-    sia: {
-      key: "sia",
-      name: "시아",
-      specialty: "scribble",
-      speed: 76
-    }
+    minjun: { key: "minjun", name: "민준", specialty: "toy", speed: 74 },
+    dohyun: { key: "dohyun", name: "도현", specialty: "snack", speed: 58 },
+    sia: { key: "sia", name: "시아", specialty: "scribble", speed: 76 }
   };
 
   const UPGRADE_DEFS = [
@@ -105,6 +109,44 @@
       maxLevel: 5
     }
   ];
+
+  const COSTUME_DEFS = [
+    { id: "dino", name: "초록 공룡 모자", desc: "조카들 머리에 귀여운 공룡 뿔 모자 착용", cost: 220 },
+    { id: "bunny", name: "분홍 토끼 머리띠", desc: "쫑긋 솟은 토끼 귀 머리띠 착용", cost: 220 },
+    { id: "shades", name: "별빛 선글라스", desc: "장난꾸러기 힙합 별빛 선글라스 착용", cost: 300 },
+    { id: "crown", name: "황금 미니 왕관", desc: "반짝이는 꼬마 대장 황금 왕관 착용", cost: 380 }
+  ];
+
+  const CODEX_DEFS = [
+    { id: "toys10", name: "장난감 정리왕", desc: "장난감 10개 정리하기", stat: "toys", target: 10, reward: 60 },
+    { id: "spills5", name: "스펀지 마스터", desc: "주스 얼룩 5회 흡수하기", stat: "spills", target: 5, reward: 60 },
+    { id: "scribbles5", name: "벽지 수호자", desc: "벽 낙서 5회 지우기", stat: "scribbles", target: 5, reward: 60 },
+    { id: "golden1", name: "황금손 각성", desc: "8콤보 황금손 모드 1회 발동", stat: "golden", target: 1, reward: 80 },
+    { id: "call1", name: "영상통화 통과", desc: "엄빠 영상통화 불시 점검 성공", stat: "calls", target: 1, reward: 80 },
+    { id: "fight1", name: "평화주의자", desc: "조카 형제 싸움 화해시키기", stat: "fights", target: 1, reward: 80 },
+    { id: "tickle1", name: "간지럼 고수", desc: "황금 장난꾸러기 진정시키기", stat: "tickles", target: 1, reward: 80 }
+  ];
+
+  const CARETAKERS = {
+    uncle: {
+      id: "uncle",
+      name: "삼촌",
+      cleanBonus: 1.32,
+      toyBonus: 3,
+      cryRelief: 16,
+      wantPatience: 15,
+      cryRateMult: 1.0
+    },
+    aunt: {
+      id: "aunt",
+      name: "고모",
+      cleanBonus: 1.0,
+      toyBonus: 0,
+      cryRelief: 24,
+      wantPatience: 18,
+      cryRateMult: 0.78
+    }
+  };
 
   const SNACKS = ["milk", "cookie", "berry"];
   const TOY_SHAPES = ["block", "ball", "bear"];
@@ -154,48 +196,41 @@
   const shopCoins = document.getElementById("shop-coins");
   const shopList = document.getElementById("shop-list");
 
-  // 보호자(삼촌/고모) 캐릭터별 패시브 보너스 정의
-  const CARETAKERS = {
-    uncle: {
-      id: "uncle",
-      name: "삼촌",
-      cleanBonus: 1.32,
-      toyBonus: 3,
-      cryRelief: 16,
-      wantPatience: 15,
-      cryRateMult: 1.0
-    },
-    aunt: {
-      id: "aunt",
-      name: "고모",
-      cleanBonus: 1.0,
-      toyBonus: 0,
-      cryRelief: 24,
-      wantPatience: 18,
-      cryRateMult: 0.78
-    }
-  };
+  function defaultSave() {
+    return {
+      stage: 1,
+      coins: 0,
+      caretaker: "uncle",
+      upgrades: { mop: 0, magnet: 0, tv: 0 },
+      costumes: [],
+      equippedCostume: null,
+      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0 },
+      claimedCodex: []
+    };
+  }
 
   function loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw);
+        const p = JSON.parse(raw);
+        const base = defaultSave();
         return {
-          stage: parsed.stage || 1,
-          coins: parsed.coins || 0,
-          caretaker: parsed.caretaker === "aunt" ? "aunt" : "uncle",
-          upgrades: {
-            mop: (parsed.upgrades && parsed.upgrades.mop) || 0,
-            magnet: (parsed.upgrades && parsed.upgrades.magnet) || 0,
-            tv: (parsed.upgrades && parsed.upgrades.tv) || 0
-          }
+          ...base,
+          stage: p.stage || 1,
+          coins: p.coins || 0,
+          caretaker: p.caretaker === "aunt" ? "aunt" : "uncle",
+          upgrades: { ...base.upgrades, ...(p.upgrades || {}) },
+          costumes: Array.isArray(p.costumes) ? p.costumes : [],
+          equippedCostume: p.equippedCostume || null,
+          stats: { ...base.stats, ...(p.stats || {}) },
+          claimedCodex: Array.isArray(p.claimedCodex) ? p.claimedCodex : []
         };
       }
     } catch (_) {
-      // 기본값
+      // 기본값 사용
     }
-    return { stage: 1, coins: 0, caretaker: "uncle", upgrades: { mop: 0, magnet: 0, tv: 0 } };
+    return defaultSave();
   }
 
   function persistSave() {
@@ -207,16 +242,23 @@
   }
 
   let saveData = loadSave();
+  let currentShopTab = "upgrades";
 
   const state = {
     running: false,
     paused: false,
     stageConfig: STAGE_CONFIGS[0],
-    timeLeft: 45,
+    equippedCostume: saveData.equippedCostume,
+    timeLeft: 30,
     messGauge: 0,
     cryGauge: 0,
+    combo: 0,
+    comboTimer: 0,
+    goldenHandTimer: 0,
+    bonusCoins: 0,
     nephews: [],
     toys: [],
+    flyingToys: [],
     messes: [],
     particles: [],
     floatTexts: [],
@@ -231,6 +273,11 @@
     feverTriggered: false,
     lastTickSec: 99,
     shakeTimer: 0,
+    videoCallTriggered: false,
+    videoCall: { active: false, timer: 0, maxTimer: 6, targetMess: 35 },
+    fightCooldown: 0,
+    fight: { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] },
+    tickleCooldown: 0,
     robot: { active: false, x: 225, y: 540, timer: 0 },
     toastTimer: 0,
     idSeq: 1
@@ -241,18 +288,20 @@
       return STAGE_CONFIGS[stageNum - 1];
     }
     const extra = stageNum - STAGE_CONFIGS.length;
+    const themes = ["living", "kitchen", "kidsroom"];
     return {
       stage: stageNum,
-      duration: 45 + Math.min(10, extra * 3),
+      theme: themes[(stageNum - 1) % themes.length],
+      duration: 45 + Math.min(10, extra * 2),
       nephews: ["minjun", "dohyun", "sia"],
-      actionInterval: Math.max(2.6, 3.7 - extra * 0.2),
-      messRate: 1.08 + extra * 0.08,
+      actionInterval: Math.max(2.5, 3.4 - extra * 0.15),
+      messRate: 1.12 + extra * 0.06,
       maxSpills: 3,
       maxScribbles: 3,
-      spillCooldown: 8.0,
-      scribbleCooldown: 7.5,
-      rewardBase: 350 + extra * 60,
-      intro: `${stageNum}단계: 민준, 도현, 시아의 끝없는 에너지! 거실을 사수하세요!`
+      spillCooldown: 7.5,
+      scribbleCooldown: 7.0,
+      rewardBase: 440 + extra * 60,
+      intro: `${stageNum}단계: 끝없는 조카들의 에너지! 황금손으로 제압하세요!`
     };
   }
 
@@ -280,26 +329,62 @@
   }
 
   function addFloatText(x, y, text, color = "#4d3522") {
-    state.floatTexts.push({
-      x,
-      y,
-      text,
-      color,
-      life: 1.0,
-      maxLife: 1.0
-    });
+    state.floatTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+  }
+
+  function addStat(key, amount = 1) {
+    saveData.stats[key] = (saveData.stats[key] || 0) + amount;
+  }
+
+  function awardInstantCoins(amount, x, y) {
+    saveData.coins += amount;
+    state.bonusCoins += amount;
+    elCoins.textContent = `${saveData.coins}원`;
+    if (x !== undefined) {
+      addFloatText(x, y, `+${amount}원`, "#d98200");
+    }
+  }
+
+  // 연속 정리 콤보 & 8콤보 황금손 모드 발동!
+  function registerCombo(x, y) {
+    state.combo += 1;
+    state.comboTimer = 5.0;
+    if (state.combo >= 2) {
+      window.soundManager.playComboHit(state.combo);
+    }
+    if (state.goldenHandTimer > 0) {
+      awardInstantCoins(10, x, y - 22);
+    }
+    if (state.combo > 0 && state.combo % 8 === 0 && state.goldenHandTimer <= 0) {
+      state.goldenHandTimer = 5.5;
+      addStat("golden", 1);
+      window.soundManager.playGoldenHand();
+      addParticles(225, 310, "#ffd24c", 20);
+      showToast("8콤보 달성! 5.5초간 황금손 원터치 싹쓸이 발동!", 2.5);
+    }
+  }
+
+  function resetCombo() {
+    state.combo = 0;
+    state.comboTimer = 0;
   }
 
   function startStage(stageNum) {
     window.soundManager.init();
     const cfg = getStageConfig(stageNum);
     state.stageConfig = cfg;
+    state.equippedCostume = saveData.equippedCostume;
     state.running = true;
     state.paused = false;
     state.timeLeft = cfg.duration;
     state.messGauge = 0;
     state.cryGauge = 0;
+    state.combo = 0;
+    state.comboTimer = 0;
+    state.goldenHandTimer = 0;
+    state.bonusCoins = 0;
     state.toys = [];
+    state.flyingToys = [];
     state.messes = [];
     state.particles = [];
     state.floatTexts = [];
@@ -312,6 +397,11 @@
     state.feverTriggered = false;
     state.lastTickSec = 99;
     state.shakeTimer = 0;
+    state.videoCallTriggered = false;
+    state.videoCall = { active: false, timer: 0, maxTimer: 6, targetMess: 38 };
+    state.fightCooldown = 9.0;
+    state.fight = { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] };
+    state.tickleCooldown = 11.0;
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
@@ -337,6 +427,8 @@
         isCrying: false,
         dangerTimer: 0,
         dangerKind: null,
+        tickleTimer: 0,
+        tickleLeft: 0,
         watchingTv: false,
         tvArrived: false,
         mischiefTimer: 0
@@ -384,14 +476,12 @@
       state.scribbleCooldown = state.stageConfig.scribbleCooldown;
     }
 
-    // 벽 낙서는 TV를 가리지 않도록 왼쪽(소파 위) 또는 오른쪽 벽에 자연스럽게 생성
     const scribbleSpots = [
       { x: 76, y: 146 },
       { x: 318, y: 118 },
       { x: 365, y: 132 }
     ];
     const spot = scribbleSpots[Math.floor(Math.random() * scribbleSpots.length)];
-
     const mx = isScribble ? spot.x + (Math.random() * 20 - 10) : Math.max(76, Math.min(295, x));
     const my = isScribble ? spot.y + (Math.random() * 14 - 7) : Math.max(295, Math.min(500, y));
 
@@ -417,10 +507,45 @@
   }
 
   function triggerNephewAction(n) {
+    if (n.tickleTimer > 0 || (state.fight.active && state.fight.pair.includes(n))) return;
     const roll = Math.random();
     n.mischiefTimer = 1.4;
 
-    // 1. 간식 요구 (동시에 최대 2명까지만 요구하도록 제한해 3단계 과부하 방지)
+    // 0. 돌발 이벤트: 황금 장난꾸러기 (간지럽히기 보스!)
+    const anyTickle = state.nephews.some((o) => o.tickleTimer > 0);
+    if (state.tickleCooldown <= 0 && !anyTickle && !state.fight.active && roll > 0.86) {
+      n.tickleTimer = 7.5;
+      n.tickleLeft = 4;
+      state.tickleCooldown = 18.0;
+      showToast(`${n.name} 황금 폭주! 4번 간지럽혀 보너스를 챙기세요!`, 2.4);
+      window.soundManager.playGoldenHand();
+      return;
+    }
+
+    // 0-2. 돌발 이벤트: 조카 형제 싸움 말리기 (2명 이상일 때)
+    if (
+      state.nephews.length >= 2 &&
+      !state.fight.active &&
+      state.fightCooldown <= 0 &&
+      state.tvTimer <= 0 &&
+      roll > 0.72 &&
+      roll <= 0.86
+    ) {
+      const other = state.nephews.find((o) => o !== n && o.dangerTimer <= 0 && o.tickleTimer <= 0);
+      if (other) {
+        state.fight = { active: true, x: 210, y: 385, tapsLeft: 4, pair: [n, other] };
+        state.fightCooldown = 20.0;
+        n.targetX = 186;
+        n.targetY = 385;
+        other.targetX = 234;
+        other.targetY = 385;
+        showToast("형제 싸움 발생! 빠르게 4번 터치해 화해시키세요!", 2.4);
+        window.soundManager.playFightZap();
+        return;
+      }
+    }
+
+    // 1. 간식 요구
     const activeWants = state.nephews.filter((other) => other.want !== null).length;
     if (!n.want && activeWants < 2 && roll < (n.specialty === "snack" ? 0.5 : 0.18)) {
       const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
@@ -432,24 +557,21 @@
       return;
     }
 
-    // 2. 위험 구역 돌진 (2단계 이상, 동시에 1명만)
+    // 2. 위험 구역 돌진
     const anyDanger = state.nephews.some((other) => other.dangerTimer > 0);
-    if (state.stageConfig.stage >= 2 && !anyDanger && roll > 0.82) {
+    if (state.stageConfig.stage >= 2 && !anyDanger && roll > 0.78) {
       const dp = DANGER_POINTS[Math.floor(Math.random() * DANGER_POINTS.length)];
       n.targetX = dp.x;
       n.targetY = dp.y;
       n.dangerKind = dp.kind;
       n.dangerTimer = 8.5;
       showToast(`${n.name}: ${dp.label} 눌러서 막으세요!`, 2.4);
-      if (dp.kind === "outlet") {
-        window.soundManager.playDangerElectric();
-      } else {
-        window.soundManager.playDangerWobble();
-      }
+      if (dp.kind === "outlet") window.soundManager.playDangerElectric();
+      else window.soundManager.playDangerWobble();
       return;
     }
 
-    // 3. 벽 낙서 (시아 특화)
+    // 3. 벽 낙서
     if (n.specialty === "scribble" && roll < 0.58) {
       if (spawnMess("scribble", n.x, 140)) {
         addFloatText(n.x, n.y - 46, "쓱싹 낙서!", "#2b6cb0");
@@ -457,7 +579,7 @@
       }
     }
 
-    // 4. 주스 쏟기 (쿨타임 및 개수 제한)
+    // 4. 주스 쏟기
     const spillChance = n.specialty === "snack" ? 0.36 : 0.18;
     if (roll < spillChance) {
       if (spawnMess("spill", n.x + (Math.random() * 44 - 22), n.y + 24)) {
@@ -466,7 +588,7 @@
       }
     }
 
-    // 5. 기본: 장난감 투척
+    // 5. 장난감 투척
     spawnToy(n.x + (Math.random() * 80 - 40), n.y + (Math.random() * 60 - 20));
     addFloatText(n.x, n.y - 46, "장난감 휙!", "#b5651d");
   }
@@ -488,7 +610,55 @@
       return;
     }
 
-    // 귀가 15초 전 긴급 피버타임 알림, 피버 BGM 전환(겹침 방지) 및 마지막 5초 카운트다운 틱음
+    // 콤보 & 황금손 타이머
+    if (state.comboTimer > 0) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) {
+        state.combo = 0;
+      }
+    }
+    if (state.goldenHandTimer > 0) {
+      state.goldenHandTimer = Math.max(0, state.goldenHandTimer - dt);
+    }
+
+    // 돌발 이벤트 쿨타임
+    if (state.spillCooldown > 0) state.spillCooldown = Math.max(0, state.spillCooldown - dt);
+    if (state.scribbleCooldown > 0) state.scribbleCooldown = Math.max(0, state.scribbleCooldown - dt);
+    if (state.fightCooldown > 0) state.fightCooldown = Math.max(0, state.fightCooldown - dt);
+    if (state.tickleCooldown > 0) state.tickleCooldown = Math.max(0, state.tickleCooldown - dt);
+    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+    // 엄빠 영상통화 불시 점검 (라운드 중반 1회 발동)
+    const callTriggerTime = Math.max(17, state.stageConfig.duration * 0.58);
+    if (!state.videoCallTriggered && state.timeLeft <= callTriggerTime && state.timeLeft > 15) {
+      state.videoCallTriggered = true;
+      state.videoCall = { active: true, timer: 6.0, maxTimer: 6.0, targetMess: 38 };
+      window.soundManager.playPhoneRing();
+      showToast("엄빠 영상통화! 6초 안에 난장판 38% 이하 유지!", 2.5);
+    }
+
+    if (state.videoCall.active) {
+      state.videoCall.timer -= dt;
+      if (state.videoCall.timer <= 0) {
+        state.videoCall.active = false;
+        if (state.messGauge <= state.videoCall.targetMess) {
+          addStat("calls", 1);
+          awardInstantCoins(100, 225, 220);
+          state.messGauge = Math.max(0, state.messGauge - 10);
+          state.cryGauge = Math.max(0, state.cryGauge - 10);
+          addParticles(225, 210, "#ffd24c", 18);
+          showToast("엄빠 안심 통과! 보너스 수고비 +100원!", 2.4);
+          window.soundManager.playCoinBuy();
+        } else {
+          state.messGauge = Math.min(100, state.messGauge + 10);
+          state.shakeTimer = 0.25;
+          showToast("엄빠 잔소리 폭탄! 난장판 +10%", 2.2);
+          window.soundManager.playAccident();
+        }
+      }
+    }
+
+    // 귀가 15초 전 피버타임
     if (state.timeLeft <= 15 && !state.feverTriggered) {
       state.feverTriggered = true;
       window.soundManager.playFeverStart();
@@ -500,10 +670,6 @@
       state.lastTickSec = curSec;
       window.soundManager.playTick();
     }
-
-    if (state.spillCooldown > 0) state.spillCooldown = Math.max(0, state.spillCooldown - dt);
-    if (state.scribbleCooldown > 0) state.scribbleCooldown = Math.max(0, state.scribbleCooldown - dt);
-    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
 
     if (state.tvTimer > 0) {
       state.tvTimer = Math.max(0, state.tvTimer - dt);
@@ -522,7 +688,18 @@
       if (m.spongeAnim > 0) m.spongeAnim = Math.max(0, m.spongeAnim - dt * 3.8);
     });
 
-    // 로봇청소기 동작
+    // 황금손 원터치로 수납함으로 날아가는 장난감 업데이트
+    for (let i = state.flyingToys.length - 1; i >= 0; i--) {
+      const ft = state.flyingToys[i];
+      ft.x += (state.toyBox.x - ft.x) * Math.min(1, dt * 14);
+      ft.y += (state.toyBox.y - ft.y) * Math.min(1, dt * 14);
+      if (Math.hypot(ft.x - state.toyBox.x, ft.y - state.toyBox.y) < 18) {
+        state.flyingToys.splice(i, 1);
+        addParticles(state.toyBox.x, state.toyBox.y - 10, "#ffd24c", 8);
+      }
+    }
+
+    // 로봇청소기
     if (state.robot.active) {
       state.robot.timer -= dt;
       if (state.robot.timer <= 0) {
@@ -537,11 +714,13 @@
           if (dist <= step + 20) {
             if (state.toys.includes(target)) {
               state.toys = state.toys.filter((t) => t !== target);
+              addStat("toys", 1);
               state.messGauge = Math.max(0, state.messGauge - 5);
               addParticles(target.x, target.y, "#5bc4a8", 6);
               window.soundManager.playRobotSuck();
             } else {
               state.messes = state.messes.filter((m) => m !== target);
+              addStat("spills", 1);
               state.messGauge = Math.max(0, state.messGauge - 7);
               addParticles(target.x, target.y, "#74b9ff", 8);
               window.soundManager.playRobotSuck();
@@ -557,12 +736,10 @@
       }
     }
 
-    // 조카 AI 및 걷기/TV 모션 업데이트
-    let cryingCount = 0;
+    // 조카 AI 업데이트
+    let cryingCount = state.fight.active ? 1.4 : 0;
     state.nephews.forEach((n, idx) => {
-      if (n.mischiefTimer > 0) {
-        n.mischiefTimer = Math.max(0, n.mischiefTimer - dt);
-      }
+      if (n.mischiefTimer > 0) n.mischiefTimer = Math.max(0, n.mischiefTimer - dt);
 
       if (state.tvTimer > 0) {
         n.watchingTv = true;
@@ -588,16 +765,24 @@
         return;
       }
 
+      // 황금 장난꾸러기 타이머
+      if (n.tickleTimer > 0) {
+        n.tickleTimer -= dt;
+        if (n.tickleTimer <= 0) {
+          n.tickleLeft = 0;
+        }
+      }
+
       const dx = n.targetX - n.x;
       const dy = n.targetY - n.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 6) {
         n.isMoving = true;
         n.facing = dx >= 0 ? 1 : -1;
-        const moveSpd = n.dangerTimer > 0 ? n.speed * 1.35 : n.speed;
-        n.walkPhase += dt * (n.dangerTimer > 0 ? 15 : 11);
-        n.x += (dx / dist) * moveSpd * dt;
-        n.y += (dy / dist) * moveSpd * dt;
+        const spdMult = n.tickleTimer > 0 ? 1.55 : n.dangerTimer > 0 ? 1.35 : 1.0;
+        n.walkPhase += dt * (spdMult > 1 ? 15 : 11);
+        n.x += (dx / dist) * n.speed * spdMult * dt;
+        n.y += (dy / dist) * n.speed * spdMult * dt;
 
         n.stepDustTimer -= dt;
         if (n.stepDustTimer <= 0) {
@@ -608,14 +793,14 @@
             vx: -n.facing * 12,
             vy: -14,
             size: 3.2,
-            color: "rgba(255, 248, 235, 0.85)",
+            color: n.tickleTimer > 0 ? "#ffd24c" : "rgba(255, 248, 235, 0.85)",
             life: 0.35,
             maxLife: 0.35
           });
         }
       } else {
         n.isMoving = false;
-        if (n.dangerTimer <= 0) {
+        if (n.dangerTimer <= 0 && !(state.fight.active && state.fight.pair.includes(n))) {
           n.targetX = 58 + Math.random() * 265;
           n.targetY = 265 + Math.random() * 230;
         }
@@ -626,6 +811,7 @@
         if (n.dangerTimer <= 0) {
           state.messGauge = Math.min(100, state.messGauge + 11);
           state.shakeTimer = 0.28;
+          resetCombo();
           addFloatText(n.x, n.y - 36, "사고 발생! +11%", "#e84c4c");
           addParticles(n.x, n.y, "#e84c4c", 12);
           window.soundManager.playAccident();
@@ -639,9 +825,7 @@
         n.wantTimer -= dt;
         if (n.wantTimer <= 0) {
           n.wantTimer = 0;
-          if (!n.isCrying) {
-            window.soundManager.playBabyCry();
-          }
+          if (!n.isCrying) window.soundManager.playBabyCry();
           n.isCrying = true;
           cryingCount++;
         }
@@ -654,7 +838,6 @@
       }
     });
 
-    // 완화된 게이지 밸런스 계산
     const clutterCount = state.toys.length * 0.65 + state.messes.length * 1.05;
     if (clutterCount > 0) {
       state.messGauge += clutterCount * 0.5 * state.stageConfig.messRate * dt;
@@ -701,6 +884,8 @@
   function finishStage(isWin, failReason = "") {
     state.running = false;
     state.dragItem = null;
+    state.videoCall.active = false;
+    state.fight.active = false;
     window.soundManager.stopBgm();
     updateHud();
 
@@ -719,7 +904,10 @@
       persistSave();
 
       resultTitle.textContent = `${state.stageConfig.stage}단계 방어 성공!`;
-      resultDesc.textContent = "엄빠가 깔끔한 거실을 보고 크게 만족했습니다.";
+      resultDesc.textContent =
+        state.bonusCoins > 0
+          ? `엄빠가 크게 만족했습니다! (이벤트 보너스 +${state.bonusCoins}원 획득)`
+          : "엄빠가 깔끔한 거실을 보고 크게 만족했습니다.";
       resultReward.textContent = `+${reward}원`;
       renderStars(stars);
       btnNext.classList.remove("hidden");
@@ -791,6 +979,53 @@
     state.pointer.lastX = pos.x;
     state.pointer.lastY = pos.y;
 
+    // 0. 조카 형제 싸움 화해 터치!
+    if (state.fight.active) {
+      const hitFight =
+        Math.hypot(pos.x - state.fight.x, pos.y - state.fight.y) < 76 ||
+        (Math.abs(pos.x - state.fight.x) < 70 && Math.abs(pos.y - (state.fight.y - 52)) < 32);
+      if (hitFight) {
+        state.fight.tapsLeft -= 1;
+        addParticles(state.fight.x, state.fight.y, "#ff8fab", 8);
+        window.soundManager.playTickleGiggle();
+        if (state.fight.tapsLeft <= 0) {
+          state.fight.active = false;
+          state.fight.pair = [];
+          state.cryGauge = Math.max(0, state.cryGauge - 12);
+          addStat("fights", 1);
+          awardInstantCoins(35, state.fight.x, state.fight.y - 36);
+          addFloatText(state.fight.x, state.fight.y - 16, "화해 완료!", "#218c74");
+          registerCombo(state.fight.x, state.fight.y);
+          window.soundManager.playClean();
+        }
+        return;
+      }
+    }
+
+    // 0-2. 황금 장난꾸러기 간지럽히기!
+    for (const n of state.nephews) {
+      if (
+        n.tickleTimer > 0 &&
+        (Math.hypot(pos.x - n.x, pos.y - (n.y - 10)) < 56 ||
+          (Math.abs(pos.x - n.x) < 58 && Math.abs(pos.y - (n.y - 76)) < 32))
+      ) {
+        n.tickleLeft -= 1;
+        addParticles(n.x, n.y - 12, "#ffd24c", 8);
+        window.soundManager.playTickleGiggle();
+        if (n.tickleLeft <= 0) {
+          n.tickleTimer = 0;
+          addStat("tickles", 1);
+          awardInstantCoins(60, n.x, n.y - 52);
+          addFloatText(n.x, n.y - 30, "까르르 진정!", "#d98200");
+          registerCombo(n.x, n.y);
+          window.soundManager.playCoinBuy();
+        } else {
+          addFloatText(n.x, n.y - 30, "간질간질!", "#d98200");
+        }
+        return;
+      }
+    }
+
     // 1. 위험 행동 제지 최우선
     for (const n of state.nephews) {
       const hitBody = Math.hypot(pos.x - n.x, pos.y - (n.y - 10)) < 56;
@@ -804,29 +1039,41 @@
         n.targetY = n.y;
         addParticles(pos.x, pos.y, "#5bc4a8", 12);
         addFloatText(n.x, n.y - 44, "위험 제지 성공!", "#218c74");
+        registerCombo(n.x, n.y);
         window.soundManager.playStopDanger();
         return;
       }
     }
 
-    // 2. 장난감 잡기 (드래그 시작 좌표 저장)
+    // 2. 장난감 잡기 (황금손 발동 중이면 원터치 즉시 수납함으로 발사!)
     for (let i = state.toys.length - 1; i >= 0; i--) {
       const t = state.toys[i];
-      if (Math.hypot(pos.x - t.x, pos.y - t.y) < 32) {
+      if (Math.hypot(pos.x - t.x, pos.y - t.y) < 34) {
+        if (state.goldenHandTimer > 0) {
+          state.toys.splice(i, 1);
+          state.flyingToys.push({ ...t });
+          addStat("toys", 1);
+          const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
+          state.messGauge = Math.max(0, state.messGauge - (6 + saveData.upgrades.magnet + ct.toyBonus));
+          addFloatText(t.x, t.y - 20, "황금 싹쓸이!", "#d98200");
+          registerCombo(t.x, t.y);
+          window.soundManager.playToyBoxDrop();
+          return;
+        }
         state.dragItem = { type: "toy", ref: t, startX: pos.x, startY: pos.y };
-        window.soundManager.playPop();
+        window.soundManager.playToyPickup();
         return;
       }
     }
 
-    // 3. 주스 얼룩(스펀지 흡수) 및 벽 낙서(지우개 톡톡 지우기) 클릭 제거!
+    // 3. 주스 얼룩(스펀지 흡수) & 벽 낙서(지우개 톡톡 지우기) — 황금손 중엔 원터치 즉시 제거!
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
     const mopPower = (1 + saveData.upgrades.mop * 0.35) * ct.cleanBonus;
     for (let i = state.messes.length - 1; i >= 0; i--) {
       const m = state.messes[i];
       const hitRadius = m.kind === "spill" ? 58 : 48;
       if (Math.hypot(pos.x - m.x, pos.y - m.y) < hitRadius) {
-        m.hp -= 38 * mopPower;
+        m.hp -= state.goldenHandTimer > 0 ? 999 : 38 * mopPower;
         m.spongeAnim = 1.0;
 
         if (m.kind === "spill") {
@@ -841,14 +1088,11 @@
 
         if (m.hp <= 0) {
           state.messes.splice(i, 1);
+          addStat(m.kind === "spill" ? "spills" : "scribbles", 1);
           state.messGauge = Math.max(0, state.messGauge - 8);
-          addParticles(m.x, m.y, "#5bc4a8", 12);
-          addFloatText(
-            m.x,
-            m.y - 18,
-            m.kind === "spill" ? "쪽! 깔끔 흡수!" : "벽지 깔끔!",
-            "#218c74"
-          );
+          addParticles(m.x, m.y, state.goldenHandTimer > 0 ? "#ffd24c" : "#5bc4a8", 12);
+          addFloatText(m.x, m.y - 18, m.kind === "spill" ? "쪽! 깔끔 흡수!" : "벽지 깔끔!", "#218c74");
+          registerCombo(m.x, m.y);
           window.soundManager.playClean();
         } else {
           addFloatText(
@@ -870,7 +1114,6 @@
     state.pointer.x = pos.x;
     state.pointer.y = pos.y;
 
-    // 문지르기 보조 지원
     if (!state.dragItem && moveDist > 2) {
       const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
       const mopPower = (1 + saveData.upgrades.mop * 0.35) * ct.cleanBonus;
@@ -885,9 +1128,11 @@
           }
           if (m.hp <= 0) {
             state.messes.splice(i, 1);
+            addStat(m.kind === "spill" ? "spills" : "scribbles", 1);
             state.messGauge = Math.max(0, state.messGauge - 8);
             addParticles(m.x, m.y, "#5bc4a8", 10);
             addFloatText(m.x, m.y - 14, "반짝반짝!", "#218c74");
+            registerCombo(m.x, m.y);
             window.soundManager.playClean();
           }
         }
@@ -918,18 +1163,20 @@
       if (inBox) {
         const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
         state.toys = state.toys.filter((t) => t !== toy);
+        addStat("toys", 1);
         state.messGauge = Math.max(0, state.messGauge - (6 + saveData.upgrades.magnet + ct.toyBonus));
         addParticles(box.x, box.y - 12, "#f6c453", 10);
         addFloatText(box.x, box.y - 44, "정리 완료!", "#b5651d");
+        registerCombo(box.x, box.y - 24);
         window.soundManager.playToyBoxDrop();
       } else {
         toy.x = Math.max(35, Math.min(415, pos.x));
         toy.y = Math.max(240, Math.min(580, pos.y));
-        // 장난감을 수납함 밖 엉뚱한 곳에 드래그해서 떨어뜨린 실수 패널티
         const dragDist = Math.hypot(pos.x - state.dragItem.startX, pos.y - state.dragItem.startY);
         if (dragDist > 26) {
           state.messGauge = Math.min(100, state.messGauge + 5);
           state.shakeTimer = 0.2;
+          resetCombo();
           addParticles(toy.x, toy.y, "#e84c4c", 6);
           addFloatText(toy.x, toy.y - 24, "수납함에 넣어야죠! +5%", "#d9382e");
           window.soundManager.playWrongSnack();
@@ -954,25 +1201,29 @@
           state.cryGauge = Math.max(0, state.cryGauge - ct.cryRelief);
           addParticles(hitNephew.x, hitNephew.y - 16, "#ff7b6b", 12);
           addFloatText(hitNephew.x, hitNephew.y - 46, "맛있다!", "#e84c4c");
+          if (state.stageConfig.snackBonus) {
+            awardInstantCoins(state.stageConfig.snackBonus, hitNephew.x, hitNephew.y - 64);
+          }
+          registerCombo(hitNephew.x, hitNephew.y - 24);
           window.soundManager.playEatYummy();
         } else if (hitNephew.want) {
-          // 틀린 간식 제공 실수 -> 조카 울음 게이지 상승!
           state.cryGauge = Math.min(100, state.cryGauge + 8);
           state.shakeTimer = 0.22;
+          resetCombo();
           addParticles(hitNephew.x, hitNephew.y - 16, "#e84c4c", 8);
           addFloatText(hitNephew.x, hitNephew.y - 46, "이거 말고요! 울음 +8%", "#d9382e");
           window.soundManager.playWrongSnack();
         } else {
-          // 배고프지 않은 조카에게 억지로 간식 제공 -> 조카 울음 게이지 상승!
           state.cryGauge = Math.min(100, state.cryGauge + 5);
           state.shakeTimer = 0.18;
+          resetCombo();
           addFloatText(hitNephew.x, hitNephew.y - 46, "배 안 고파요! +5%", "#d9382e");
           window.soundManager.playWrongSnack();
         }
       } else if (pos.y < renderer.logicalH - 12) {
-        // 간식을 캔버스 바닥에 잘못 떨어뜨림 -> 집 난장판 게이지 상승!
         state.messGauge = Math.min(100, state.messGauge + 6);
         state.shakeTimer = 0.2;
+        resetCombo();
         addParticles(pos.x, pos.y, "#f0b26c", 8);
         addFloatText(pos.x, Math.max(60, pos.y - 20), "간식을 흘렸어요! +6%", "#d9382e");
         window.soundManager.playWrongSnack();
@@ -1002,16 +1253,18 @@
   });
 
   btnSkillTv.addEventListener("click", () => {
-    if (!state.running || state.tvCooldown > 0) return;
+    if (!state.running || state.paused || state.tvCooldown > 0) return;
     state.tvTimer = 5.5 + saveData.upgrades.tv * 1.5;
     state.tvCooldown = 13;
+    state.fight.active = false;
+    state.fight.pair = [];
     showToast("몽글삐약 TV 방영! 조카들이 앉아서 신나게 시청합니다!", 2.4);
     window.soundManager.playTvOn();
     updateHud();
   });
 
   btnSkillBot.addEventListener("click", () => {
-    if (!state.running || state.botCooldown > 0) return;
+    if (!state.running || state.paused || state.botCooldown > 0) return;
     state.robot = { active: true, x: 225, y: 540, timer: 7.0 };
     state.botCooldown = 15;
     showToast("로봇청소기 출동! 바닥을 자동으로 정리합니다!", 2.2);
@@ -1030,7 +1283,7 @@
     window.soundManager.setBgmVolume(Number(bgmVolumeInput.value) / 100);
   });
 
-  // 일시정지 / 설정 모달 열기 & 닫기
+  // 일시정지 / 설정 모달
   let resetConfirmArmed = false;
   let resetConfirmTimer = null;
 
@@ -1076,15 +1329,11 @@
   }
 
   btnSettings.addEventListener("click", () => {
-    if (!overlayPause.classList.contains("hidden")) {
-      closePauseModal();
-    } else {
-      openPauseModal();
-    }
+    if (!overlayPause.classList.contains("hidden")) closePauseModal();
+    else openPauseModal();
   });
 
   document.getElementById("btn-open-settings-title").addEventListener("click", openPauseModal);
-
   btnResume.addEventListener("click", closePauseModal);
 
   btnPauseRetry.addEventListener("click", () => {
@@ -1105,7 +1354,6 @@
     updateHud();
   });
 
-  // 1단계부터 새로 시작 (실수 방지 2회 클릭 확인)
   btnResetProgress.addEventListener("click", () => {
     if (!resetConfirmArmed) {
       resetConfirmArmed = true;
@@ -1116,17 +1364,15 @@
     }
 
     disarmResetBtn();
-    saveData = {
-      stage: 1,
-      coins: 0,
-      caretaker: saveData.caretaker || "uncle",
-      upgrades: { mop: 0, magnet: 0, tv: 0 }
-    };
+    const keepCaretaker = saveData.caretaker || "uncle";
+    saveData = defaultSave();
+    saveData.caretaker = keepCaretaker;
     persistSave();
 
     state.running = false;
     state.paused = false;
     state.dragItem = null;
+    state.equippedCostume = null;
     state.stageConfig = STAGE_CONFIGS[0];
     state.timeLeft = STAGE_CONFIGS[0].duration;
     state.messGauge = 0;
@@ -1145,53 +1391,150 @@
 
   window.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && state.running) {
-      if (overlayPause.classList.contains("hidden")) {
-        openPauseModal();
-      } else {
-        closePauseModal();
-      }
+      if (overlayPause.classList.contains("hidden")) openPauseModal();
+      else closePauseModal();
     }
   });
 
-  function openShop() {
+  // 상점 / 코스튬 / 말썽 도감 렌더링
+  function openShop(tab = currentShopTab) {
+    currentShopTab = tab;
     shopCoins.textContent = `${saveData.coins}원`;
     shopList.innerHTML = "";
 
-    UPGRADE_DEFS.forEach((u) => {
-      const lv = saveData.upgrades[u.id] || 0;
-      const isMax = lv >= u.maxLevel;
-      const cost = u.baseCost + lv * u.stepCost;
-
-      const row = document.createElement("div");
-      row.className = "shop-item";
-      row.innerHTML = `
-        <div class="shop-item-info">
-          <h4>${u.name} (Lv.${lv}/${u.maxLevel})</h4>
-          <p>${u.desc}</p>
-        </div>
-      `;
-
-      const buyBtn = document.createElement("button");
-      buyBtn.type = "button";
-      buyBtn.className = "buy-btn";
-      buyBtn.textContent = isMax ? "최대" : `${cost}원`;
-      buyBtn.disabled = isMax || saveData.coins < cost;
-      buyBtn.addEventListener("click", () => {
-        if (saveData.coins < cost || isMax) return;
-        saveData.coins -= cost;
-        saveData.upgrades[u.id] = lv + 1;
-        persistSave();
-        window.soundManager.playCoinBuy();
-        elCoins.textContent = `${saveData.coins}원`;
-        openShop();
-      });
-
-      row.appendChild(buyBtn);
-      shopList.appendChild(row);
+    document.querySelectorAll(".shop-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.tab === tab);
     });
+
+    if (tab === "upgrades") {
+      UPGRADE_DEFS.forEach((u) => {
+        const lv = saveData.upgrades[u.id] || 0;
+        const isMax = lv >= u.maxLevel;
+        const cost = u.baseCost + lv * u.stepCost;
+
+        const row = document.createElement("div");
+        row.className = "shop-item";
+        row.innerHTML = `
+          <div class="shop-item-info">
+            <h4>${u.name} (Lv.${lv}/${u.maxLevel})</h4>
+            <p>${u.desc}</p>
+          </div>
+        `;
+        const buyBtn = document.createElement("button");
+        buyBtn.type = "button";
+        buyBtn.className = "buy-btn";
+        buyBtn.textContent = isMax ? "최대" : `${cost}원`;
+        buyBtn.disabled = isMax || saveData.coins < cost;
+        buyBtn.addEventListener("click", () => {
+          if (saveData.coins < cost || isMax) return;
+          saveData.coins -= cost;
+          saveData.upgrades[u.id] = lv + 1;
+          persistSave();
+          window.soundManager.playCoinBuy();
+          elCoins.textContent = `${saveData.coins}원`;
+          openShop("upgrades");
+        });
+        row.appendChild(buyBtn);
+        shopList.appendChild(row);
+      });
+    } else if (tab === "costumes") {
+      COSTUME_DEFS.forEach((c) => {
+        const owned = saveData.costumes.includes(c.id);
+        const equipped = saveData.equippedCostume === c.id;
+        const row = document.createElement("div");
+        row.className = "shop-item";
+        row.innerHTML = `
+          <div class="shop-item-info">
+            <h4>${c.name}</h4>
+            <p>${c.desc}</p>
+          </div>
+        `;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "buy-btn" + (equipped ? " equipped" : "");
+        if (equipped) {
+          btn.textContent = "착용 중 (해제)";
+          btn.addEventListener("click", () => {
+            saveData.equippedCostume = null;
+            state.equippedCostume = null;
+            persistSave();
+            window.soundManager.playButtonClick();
+            openShop("costumes");
+          });
+        } else if (owned) {
+          btn.textContent = "착용하기";
+          btn.addEventListener("click", () => {
+            saveData.equippedCostume = c.id;
+            state.equippedCostume = c.id;
+            persistSave();
+            window.soundManager.playClean();
+            openShop("costumes");
+          });
+        } else {
+          btn.textContent = `${c.cost}원`;
+          btn.disabled = saveData.coins < c.cost;
+          btn.addEventListener("click", () => {
+            if (saveData.coins < c.cost) return;
+            saveData.coins -= c.cost;
+            saveData.costumes.push(c.id);
+            saveData.equippedCostume = c.id;
+            state.equippedCostume = c.id;
+            persistSave();
+            window.soundManager.playCoinBuy();
+            elCoins.textContent = `${saveData.coins}원`;
+            openShop("costumes");
+          });
+        }
+        row.appendChild(btn);
+        shopList.appendChild(row);
+      });
+    } else {
+      CODEX_DEFS.forEach((d) => {
+        const cur = Math.min(d.target, saveData.stats[d.stat] || 0);
+        const done = cur >= d.target;
+        const claimed = saveData.claimedCodex.includes(d.id);
+        const row = document.createElement("div");
+        row.className = "shop-item";
+        row.innerHTML = `
+          <div class="shop-item-info">
+            <h4>${d.name} (${cur}/${d.target})</h4>
+            <p>${d.desc}</p>
+          </div>
+        `;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "buy-btn" + (done && !claimed ? " claim-btn" : "");
+        if (claimed) {
+          btn.textContent = "수령 완료";
+          btn.disabled = true;
+        } else if (done) {
+          btn.textContent = `+${d.reward}원 받기`;
+          btn.addEventListener("click", () => {
+            saveData.claimedCodex.push(d.id);
+            saveData.coins += d.reward;
+            persistSave();
+            window.soundManager.playCoinBuy();
+            elCoins.textContent = `${saveData.coins}원`;
+            openShop("codex");
+          });
+        } else {
+          btn.textContent = "진행 중";
+          btn.disabled = true;
+        }
+        row.appendChild(btn);
+        shopList.appendChild(row);
+      });
+    }
 
     overlayShop.classList.remove("hidden");
   }
+
+  document.querySelectorAll(".shop-tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      window.soundManager.playButtonClick();
+      openShop(t.dataset.tab);
+    });
+  });
 
   function syncCaretakerCards() {
     document.querySelectorAll(".char-card").forEach((card) => {
@@ -1225,11 +1568,11 @@
   });
   document.getElementById("btn-open-shop-title").addEventListener("click", () => {
     window.soundManager.playButtonClick();
-    openShop();
+    openShop("upgrades");
   });
   document.getElementById("btn-open-shop-result").addEventListener("click", () => {
     window.soundManager.playButtonClick();
-    openShop();
+    openShop("upgrades");
   });
   document.getElementById("btn-close-shop").addEventListener("click", () => {
     window.soundManager.playButtonClick();
