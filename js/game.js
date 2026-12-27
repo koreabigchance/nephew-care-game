@@ -202,7 +202,7 @@
     {
       id: "tv",
       name: "몽글삐약 TV 구독",
-      desc: "만화 틀기 스킬 지속시간 +1.5초 증가",
+      desc: "만화 틀기 사용 시 울음 게이지 추가 진정 (-5%)",
       baseCost: 300,
       stepCost: 300,
       maxLevel: 5
@@ -935,14 +935,18 @@
     if (state.tvTimer > 0) {
       state.tvTimer = Math.max(0, state.tvTimer - dt);
       if (state.tvTimer === 0) {
+        state.tvCooldown = 15;
         state.nephews.forEach((n) => {
           n.watchingTv = false;
           n.tvArrived = false;
         });
       }
+    } else if (state.tvCooldown > 0) {
+      state.tvCooldown = Math.max(0, state.tvCooldown - dt);
     }
-    if (state.tvCooldown > 0) state.tvCooldown = Math.max(0, state.tvCooldown - dt);
-    if (state.botCooldown > 0) state.botCooldown = Math.max(0, state.botCooldown - dt);
+    if (!state.robot.active && state.botCooldown > 0) {
+      state.botCooldown = Math.max(0, state.botCooldown - dt);
+    }
 
     state.messes.forEach((m) => {
       if (m.spawnAnim > 0) m.spawnAnim = Math.max(0, m.spawnAnim - dt * 2.4);
@@ -965,6 +969,8 @@
       state.robot.timer -= dt;
       if (state.robot.timer <= 0) {
         state.robot.active = false;
+        state.robot.timer = 0;
+        state.botCooldown = 15;
       } else {
         const target = state.toys[0] || state.messes.find((m) => m.kind === "spill");
         if (target) {
@@ -1423,11 +1429,15 @@
     elCryBar.style.width = `${cryPct}%`;
     elCryText.textContent = `${cryPct}%`;
 
-    btnSkillTv.disabled = !state.running || state.tvCooldown > 0;
-    cdTv.textContent = state.tvCooldown > 0 ? `${Math.ceil(state.tvCooldown)}초` : "준비됨";
+    btnSkillTv.disabled = !state.running || state.tvTimer > 0 || state.tvCooldown > 0;
+    cdTv.textContent = state.tvTimer > 0
+      ? `사용중 ${Math.ceil(state.tvTimer)}초`
+      : (state.tvCooldown > 0 ? `${Math.ceil(state.tvCooldown)}초` : "준비됨");
 
-    btnSkillBot.disabled = !state.running || state.botCooldown > 0;
-    cdBot.textContent = state.botCooldown > 0 ? `${Math.ceil(state.botCooldown)}초` : "준비됨";
+    btnSkillBot.disabled = !state.running || state.robot.active || state.botCooldown > 0;
+    cdBot.textContent = state.robot.active
+      ? `사용중 ${Math.ceil(state.robot.timer)}초`
+      : (state.botCooldown > 0 ? `${Math.ceil(state.botCooldown)}초` : "준비됨");
   }
 
   function getCanvasPos(clientX, clientY) {
@@ -1814,26 +1824,27 @@
   });
 
   btnSkillTv.addEventListener("click", () => {
-    if (!state.running || state.paused || state.tvCooldown > 0) return;
-    state.tvTimer = 5.5 + saveData.upgrades.tv * 1.5;
-    state.tvCooldown = 13;
+    if (!state.running || state.paused || state.tvTimer > 0 || state.tvCooldown > 0) return;
+    state.tvTimer = 7.0;
+    if (saveData.upgrades.tv > 0) {
+      state.cryGauge = Math.max(0, state.cryGauge - saveData.upgrades.tv * 5);
+    }
     state.fight.active = false;
     state.fight.pair = [];
     if (state.boss.active && !state.boss.defeated) {
       state.boss.stunTimer = 3.2;
       showToast("만화 틀기 성공! 태풍이가 멍때리는 3초간 2배 연타 찬스!", 2.5);
     } else {
-      showToast("몽글삐약 TV 방영! 조카들이 앉아서 신나게 시청합니다!", 2.4);
+      showToast("몽글삐약 TV 방영! 7초간 조카들이 앉아서 신나게 시청합니다!", 2.4);
     }
     window.soundManager.playTvOn();
     updateHud();
   });
 
   btnSkillBot.addEventListener("click", () => {
-    if (!state.running || state.paused || state.botCooldown > 0) return;
+    if (!state.running || state.paused || state.robot.active || state.botCooldown > 0) return;
     state.robot = { active: true, x: 225, y: 540, timer: 7.0 };
-    state.botCooldown = 15;
-    showToast("로봇청소기 출동! 바닥을 자동으로 정리합니다!", 2.2);
+    showToast("로봇청소기 출동! 7초간 바닥을 자동으로 정리합니다!", 2.2);
     window.soundManager.playRobotStart();
     updateHud();
   });
