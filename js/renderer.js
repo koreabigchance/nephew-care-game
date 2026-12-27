@@ -201,7 +201,7 @@ class GameRenderer {
     ctx.fillStyle = "#4a2800";
     ctx.font = "900 11.5px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(`황금손 발동! 원터치 싹쓸이! (${sec}초)`, 0, 4);
+    ctx.fillText(`황금손 발동! 정리 효과 2배! (${sec}초)`, 0, 4);
     ctx.restore();
   }
 
