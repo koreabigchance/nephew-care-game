@@ -242,7 +242,9 @@
     { id: "tickle1", name: "간지럼 고수", desc: "황금 장난꾸러기 진정시키기", stat: "tickles", target: 1, reward: 80 },
     { id: "puppy1", name: "콩이 수호자", desc: "조카로부터 반려견 콩이 구출하기", stat: "puppies", target: 1, reward: 80 },
     { id: "boss1", name: "태풍이 제압", desc: "개구쟁이 보스 태풍이 진정시키기", stat: "bosses", target: 1, reward: 120 },
-    { id: "ara1", name: "아라 낙서 방어", desc: "12단계+ 중간 보스 아라의 화면 낙서 모두 지우기", stat: "aras", target: 1, reward: 150 }
+    { id: "ara1", name: "아라 낙서 방어", desc: "12단계+ 중간 보스 아라의 화면 낙서 모두 지우기", stat: "aras", target: 1, reward: 150 },
+    { id: "blackout1", name: "정전 해결사", desc: "20단계+ 깜짝 정전 시 전등 스위치 켜기", stat: "blackouts", target: 1, reward: 160 },
+    { id: "jiwoo1", name: "막내 지우 수호자", desc: "25단계+ 막내 아기 지우 3회 달래기", stat: "jiwoo", target: 3, reward: 220 }
   ];
 
   const CARETAKERS = {
@@ -341,7 +343,7 @@
       upgrades: { mop: 0, magnet: 0, tv: 0 },
       costumes: [],
       equippedCostumes: { head: null, face: null, neck: null, back: null },
-      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0, aras: 0 },
+      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0, aras: 0, blackouts: 0, jiwoo: 0 },
       claimedCodex: []
     };
   }
@@ -427,6 +429,9 @@
     boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, speed: 135, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
     ara: { active: false, x: -80, y: 360, timer: 0, sprayTimer: 0, cooldown: 0, caughtTimer: 0 },
     screenPaints: [],
+    blackout: { active: false, cooldown: 999, switchX: 412, switchY: 168 },
+    doorbell: { active: false, timer: 0, cooldown: 999, x: 52, y: 120 },
+    jiwoo: { active: false, x: 76, y: 540, state: "happy", mission: null, tapsLeft: 0, timer: 0, cooldown: 999, happyTimer: 0, hitAnim: 0 },
     robot: { active: false, x: 225, y: 540, timer: 0 },
     toastTimer: 0,
     idSeq: 1
@@ -438,14 +443,19 @@
     }
     const extra = stageNum - STAGE_CONFIGS.length;
     const themes = ["living", "kitchen", "kidsroom"];
+    const themes20 = ["sunset", "living", "kitchen", "kidsroom"];
+    const theme = stageNum >= 20 ? themes20[(stageNum - 20) % themes20.length] : themes[(stageNum - 1) % themes.length];
     return {
       stage: stageNum,
-      theme: themes[(stageNum - 1) % themes.length],
+      theme,
       duration: Math.min(55, 42 + extra * 2),
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: true,
       hasAra: stageNum >= 12,
+      hasBlackout: stageNum >= 20,
+      hasDoorbell: stageNum >= 20,
+      hasJiwoo: stageNum >= 25,
       hasVideoCall: true,
       videoTargetMess: Math.max(32, 36 - Math.floor(extra / 2)),
       bossHp: Math.min(20, 13 + extra),
@@ -459,9 +469,13 @@
       scribbleCooldown: Math.max(5.5, 7.5 - extra * 0.25),
       rewardBase: 540 + extra * 80,
       intro:
-        stageNum >= 12
-          ? `${stageNum}단계 [중간 보스 아라 출현]: 화면 페인트 낙서를 클릭해 지우세요!`
-          : `${stageNum}단계 (${Math.min(55, 42 + extra * 2)}초): 콩이와 함께 초고속 태풍이 & 조카들을 막아내세요!`
+        stageNum >= 25
+          ? `${stageNum}단계 [막내 지우 합류]: 울음 난이도 상승! 보행기의 막내 지우를 달래주세요!`
+          : stageNum >= 20
+            ? `${stageNum}단계 [시즌 2 노을 거실]: 깜짝 정전 스위치 & 초인종 택배 찬스 오픈!`
+            : stageNum >= 12
+              ? `${stageNum}단계 [중간 보스 아라 출현]: 화면 페인트 낙서를 클릭해 지우세요!`
+              : `${stageNum}단계 (${Math.min(55, 42 + extra * 2)}초): 콩이와 함께 초고속 태풍이 & 조카들을 막아내세요!`
     };
   }
 
@@ -608,6 +622,31 @@
       caughtTimer: 0
     };
     state.screenPaints = [];
+    state.blackout = {
+      active: false,
+      cooldown: cfg.hasBlackout ? 9.5 : 999,
+      switchX: 412,
+      switchY: 168
+    };
+    state.doorbell = {
+      active: false,
+      timer: 0,
+      cooldown: cfg.hasDoorbell ? 13.5 : 999,
+      x: 54,
+      y: 118
+    };
+    state.jiwoo = {
+      active: Boolean(cfg.hasJiwoo),
+      x: 76,
+      y: 540,
+      state: "happy",
+      mission: null,
+      tapsLeft: 0,
+      timer: 0,
+      cooldown: cfg.hasJiwoo ? 5.5 : 999,
+      happyTimer: 0,
+      hitAnim: 0
+    };
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
 
     // 단계가 올라갈수록 조카들의 이동 속도 완만하게 가속 (+7%/단계, 최대 1.85배)
@@ -1186,8 +1225,81 @@
       });
     }
 
+    // 4-5. 20단계+ 깜짝 정전 이벤트 (불 꺼짐 -> 오른쪽 벽 스위치 클릭)
+    let extraCrying = 0;
+    if (state.stageConfig.hasBlackout) {
+      const bo = state.blackout;
+      if (bo.active) {
+        extraCrying += 1.25;
+      } else if (state.timeLeft > 7) {
+        bo.cooldown -= dt;
+        if (bo.cooldown <= 0) {
+          bo.active = true;
+          bo.cooldown = 16.5;
+          showToast("깜짝 정전! 오른쪽 벽 전등 스위치를 눌러 불을 켜세요!", 2.8);
+          window.soundManager.playBlackout();
+        }
+      }
+    }
+
+    // 4-6. 20단계+ 현관 초인종 택배 보너스 찬스
+    if (state.stageConfig.hasDoorbell) {
+      const db = state.doorbell;
+      if (db.active) {
+        db.timer -= dt;
+        if (db.timer <= 0) {
+          db.active = false;
+        }
+      } else if (state.timeLeft > 6) {
+        db.cooldown -= dt;
+        if (db.cooldown <= 0) {
+          db.active = true;
+          db.timer = 5.2;
+          db.cooldown = 18.5;
+          showToast("띵동! 택배 도착! 초인종을 눌러 스킬 쿨타임 초기화!", 2.5);
+          window.soundManager.playDoorbell();
+        }
+      }
+    }
+
+    // 4-7. 25단계+ 고정형 1세 막내 아기 '지우' (쪽쪽이 / 딸랑이 달래기 + 울음 압박)
+    if (state.stageConfig.hasJiwoo && state.jiwoo.active) {
+      const j = state.jiwoo;
+      if (j.happyTimer > 0) j.happyTimer = Math.max(0, j.happyTimer - dt);
+      if (j.hitAnim > 0) j.hitAnim = Math.max(0, j.hitAnim - dt * 4);
+      if (j.state === "fussy") {
+        j.timer -= dt;
+        extraCrying += 1.45;
+        if (j.timer <= 0) {
+          j.state = "happy";
+          j.mission = null;
+          j.tapsLeft = 0;
+          j.cooldown = 7.5;
+          state.cryGauge = Math.min(100, state.cryGauge + 14);
+          state.shakeTimer = 0.22;
+          addFloatText(j.x, j.y - 46, "지우 울음 폭발! +14%", "#e84c4c");
+          window.soundManager.playBabyCry();
+        }
+      } else if (state.timeLeft > 6) {
+        j.cooldown -= dt;
+        if (j.cooldown <= 0) {
+          j.state = "fussy";
+          j.mission = Math.random() < 0.5 ? "pacifier" : "rattle";
+          j.tapsLeft = j.mission === "pacifier" ? 1 : 3;
+          j.timer = 6.5;
+          addFloatText(
+            j.x + 12,
+            j.y - 54,
+            j.mission === "pacifier" ? "지우: 쪽쪽이 줘요!" : "지우: 딸랑이 흔들어줘요!",
+            "#d63384"
+          );
+          window.soundManager.playBabyCry();
+        }
+      }
+    }
+
     // 조카 AI 업데이트
-    let cryingCount = state.fight.active ? 2.0 : 0;
+    let cryingCount = (state.fight.active ? 2.0 : 0) + extraCrying;
     state.nephews.forEach((n, idx) => {
       if (n.mischiefTimer > 0) n.mischiefTimer = Math.max(0, n.mischiefTimer - dt);
 
@@ -1325,10 +1437,11 @@
     }
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
+    const jiwooCryMult = state.stageConfig.hasJiwoo ? 1.38 : 1.0;
     if (cryingCount > 0) {
-      state.cryGauge += cryingCount * 6.2 * ct.cryRateMult * dt;
+      state.cryGauge += cryingCount * 6.2 * ct.cryRateMult * jiwooCryMult * dt;
     } else {
-      state.cryGauge = Math.max(0, state.cryGauge - 1.6 * dt);
+      state.cryGauge = Math.max(0, state.cryGauge - (state.stageConfig.hasJiwoo ? 1.1 : 1.6) * dt);
     }
 
     state.messGauge = Math.min(100, Math.max(0, state.messGauge));
@@ -1463,6 +1576,61 @@
     state.pointer.y = pos.y;
     state.pointer.lastX = pos.x;
     state.pointer.lastY = pos.y;
+
+    // -1.5. 최우선 레이어: 20단계+ 깜짝 정전 전등 스위치 켜기
+    if (state.blackout.active && Math.hypot(pos.x - state.blackout.switchX, pos.y - state.blackout.switchY) < 46) {
+      state.blackout.active = false;
+      addStat("blackouts", 1);
+      awardInstantCoins(80, state.blackout.switchX - 24, state.blackout.switchY - 12);
+      addParticles(state.blackout.switchX, state.blackout.switchY, "#ffe066", 14);
+      addFloatText(state.blackout.switchX - 30, state.blackout.switchY - 26, "불 켜기 성공! +80원", "#e67e22");
+      registerCombo(state.blackout.switchX, state.blackout.switchY);
+      window.soundManager.playLightOn();
+      return;
+    }
+
+    // -1.4. 20단계+ 초인종 택배 찬스 (스킬 쿨타임 즉시 초기화!)
+    if (state.doorbell.active && Math.hypot(pos.x - state.doorbell.x, pos.y - state.doorbell.y) < 48) {
+      state.doorbell.active = false;
+      state.tvCooldown = 0;
+      state.botCooldown = 0;
+      awardInstantCoins(100, state.doorbell.x + 28, state.doorbell.y);
+      addParticles(state.doorbell.x, state.doorbell.y, "#53b89a", 14);
+      showToast("택배 도착! 만화/청소기 쿨타임 즉시 초기화 +100원!", 2.5);
+      registerCombo(state.doorbell.x, state.doorbell.y);
+      window.soundManager.playCoinBuy();
+      updateHud();
+      return;
+    }
+
+    // -1.3. 25단계+ 고정형 막내 아기 '지우' 달래기 (쪽쪽이 / 딸랑이)
+    if (
+      state.jiwoo.active &&
+      state.jiwoo.state === "fussy" &&
+      Math.hypot(pos.x - state.jiwoo.x, pos.y - state.jiwoo.y) < 58
+    ) {
+      const j = state.jiwoo;
+      j.tapsLeft = Math.max(0, j.tapsLeft - 1);
+      j.hitAnim = 1.0;
+      addParticles(j.x, j.y - 18, "#ff9eb5", 7);
+      window.soundManager.playBabyRattle();
+      if (j.tapsLeft <= 0) {
+        j.state = "happy";
+        j.mission = null;
+        j.happyTimer = 2.4;
+        j.cooldown = 8.5;
+        state.cryGauge = Math.max(0, state.cryGauge - 22);
+        awardInstantCoins(90, j.x + 16, j.y - 52);
+        addStat("jiwoo", 1);
+        registerCombo(j.x, j.y);
+        addParticles(j.x, j.y - 22, "#ff6b9d", 14);
+        addFloatText(j.x + 16, j.y - 34, "지우 까르르! 울음 -22%", "#d63384");
+        window.soundManager.playBabyGiggle();
+      } else {
+        addFloatText(j.x + 12, j.y - 42, `딸랑딸랑! (${j.tapsLeft}번 더!)`, "#ff6b9d");
+      }
+      return;
+    }
 
     // -1. 최우선 레이어: 12단계+ 중간 보스 '아라' 본체 퇴치 ('잡혔다!' 컷인 연출!)
     if (state.ara.active && Math.hypot(pos.x - state.ara.x, pos.y - state.ara.y) < 88) {
