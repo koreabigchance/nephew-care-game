@@ -188,6 +188,7 @@
   const openingVideo = document.getElementById("opening-video");
   const openingCaption = document.getElementById("opening-caption");
   const openingProgressBar = document.getElementById("opening-progress-bar");
+  const btnOpeningSound = document.getElementById("btn-opening-sound");
   const btnSkipOpening = document.getElementById("btn-skip-opening");
   const btnTapOpening = document.getElementById("btn-tap-opening");
   const btnReplayOpening = document.getElementById("btn-replay-opening");
@@ -1831,24 +1832,51 @@
     }, 380);
   }
 
+  function syncOpeningSoundBtn() {
+    if (openingVideo.muted) {
+      btnOpeningSound.textContent = "소리 켜기";
+      btnOpeningSound.classList.remove("unmuted");
+    } else {
+      btnOpeningSound.textContent = "소리 켜짐";
+      btnOpeningSound.classList.add("unmuted");
+    }
+  }
+
   function playOpening() {
     openingClosed = false;
     overlayTitle.classList.add("hidden");
     overlayOpening.classList.remove("hidden", "fade-out");
     openingProgressBar.style.width = "0%";
     openingCaption.textContent = OPENING_CAPTIONS[0].text;
+    openingVideo.volume = 0.85;
+    openingVideo.muted = !window.soundManager.enabled;
+    syncOpeningSoundBtn();
+
     try {
       openingVideo.currentTime = 0;
       const p = openingVideo.play();
       if (p && typeof p.catch === "function") {
         p.catch(() => {
-          // 자동재생 차단 시 사용자가 터치해 넘어갈 수 있도록 대기
+          // 브라우저 정책으로 소리 포함 자동재생이 차단되면 음소거로 먼저 재생하고 '소리 켜기' 버튼 강조
+          openingVideo.muted = true;
+          syncOpeningSoundBtn();
+          openingVideo.play().catch(() => {});
         });
       }
     } catch (_) {
       // 무시
     }
   }
+
+  btnOpeningSound.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openingVideo.muted = !openingVideo.muted;
+    openingVideo.volume = 0.85;
+    if (openingVideo.paused) {
+      openingVideo.play().catch(() => {});
+    }
+    syncOpeningSoundBtn();
+  });
 
   openingVideo.addEventListener("timeupdate", () => {
     const dur = openingVideo.duration || 1;
@@ -1874,8 +1902,16 @@
     finishOpening();
   });
   openingVideo.addEventListener("click", () => {
-    window.soundManager.playButtonClick();
-    finishOpening();
+    // 음소거 상태라면 첫 터치로 오프닝 소리를 켜고, 이미 소리가 켜져 있으면 건너뛰기
+    if (openingVideo.muted) {
+      openingVideo.muted = false;
+      openingVideo.volume = 0.85;
+      openingVideo.play().catch(() => {});
+      syncOpeningSoundBtn();
+    } else {
+      window.soundManager.playButtonClick();
+      finishOpening();
+    }
   });
   btnReplayOpening.addEventListener("click", () => {
     window.soundManager.playButtonClick();
