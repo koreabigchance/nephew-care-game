@@ -2,19 +2,22 @@
 (function () {
   const STORAGE_KEY = "nephew_care_save_v1";
 
-  // 단계별 테마(거실 -> 주방 -> 아이방) & 돌발 조건 구성
+  // 단계별 정밀 밸런스 곡선 (1단계 입문 -> 2단계 이벤트 -> 3단계 주방/콩이 -> 4단계 첫 보스 -> 5단계+ 심화)
   const STAGE_CONFIGS = [
     {
       stage: 1,
       theme: "living",
       duration: 30,
       nephews: ["minjun"],
-      actionInterval: 3.5,
-      messRate: 0.9,
+      hasPuppy: false,
+      hasBoss: false,
+      hasVideoCall: false,
+      actionInterval: 3.4,
+      messRate: 0.85,
       maxSpills: 1,
       maxScribbles: 1,
-      spillCooldown: 11.0,
-      scribbleCooldown: 10.0,
+      spillCooldown: 12.0,
+      scribbleCooldown: 11.0,
       rewardBase: 120,
       intro: "1단계 [거실]: 8콤보를 쌓아 황금손을 발동해 보세요!"
     },
@@ -23,11 +26,15 @@
       theme: "living",
       duration: 35,
       nephews: ["minjun", "dohyun"],
-      actionInterval: 3.9,
-      messRate: 0.95,
+      hasPuppy: false,
+      hasBoss: false,
+      hasVideoCall: true,
+      videoTargetMess: 42,
+      actionInterval: 3.8,
+      messRate: 0.92,
       maxSpills: 2,
       maxScribbles: 1,
-      spillCooldown: 9.5,
+      spillCooldown: 10.0,
       scribbleCooldown: 10.0,
       rewardBase: 180,
       snackBonus: 15,
@@ -40,30 +47,37 @@
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: false,
+      hasVideoCall: true,
+      videoTargetMess: 40,
       actionInterval: 4.3,
-      messRate: 0.98,
+      messRate: 0.96,
       maxSpills: 2,
       maxScribbles: 2,
-      spillCooldown: 9.0,
-      scribbleCooldown: 9.0,
+      spillCooldown: 9.5,
+      scribbleCooldown: 9.5,
       rewardBase: 260,
       intro: "3단계 [주방]: 반려견 콩이 합류! 콩이를 지켜주고 함께 정리하세요!"
     },
     {
       stage: 4,
       theme: "kitchen",
-      duration: 45,
+      duration: 42,
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: true,
-      actionInterval: 4.1,
-      messRate: 1.02,
+      bossHp: 10,
+      bossSpeed: 130,
+      bossActionInterval: 6.4,
+      hasVideoCall: true,
+      videoTargetMess: 40,
+      actionInterval: 4.4,
+      messRate: 0.98,
       maxSpills: 2,
       maxScribbles: 2,
-      spillCooldown: 9.0,
-      scribbleCooldown: 8.5,
+      spillCooldown: 9.5,
+      scribbleCooldown: 9.0,
       rewardBase: 380,
-      intro: "4단계 [보스전]: 개구쟁이 사촌 대장 '태풍이' 등장! 연타해 진정시키세요!"
+      intro: "4단계 [보스전]: 개구쟁이 대장 '태풍이' 등장! 연타해 퇴장시키세요!"
     },
     {
       stage: 5,
@@ -72,14 +86,19 @@
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: true,
-      actionInterval: 3.7,
-      messRate: 1.08,
-      maxSpills: 3,
+      bossHp: 12,
+      bossSpeed: 165,
+      bossActionInterval: 5.6,
+      hasVideoCall: true,
+      videoTargetMess: 38,
+      actionInterval: 3.9,
+      messRate: 1.06,
+      maxSpills: 2,
       maxScribbles: 3,
       spillCooldown: 8.5,
-      scribbleCooldown: 8.0,
+      scribbleCooldown: 8.5,
       rewardBase: 460,
-      intro: "5단계 [아이방]: 콩이와 함께 태풍이 & 조카 대환장 파티를 막아내세요!"
+      intro: "5단계 [아이방]: 빨라진 태풍이와 대환장 파티를 막아내세요!"
     }
   ];
 
@@ -315,6 +334,7 @@
     fightCooldown: 0,
     fight: { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] },
     tickleCooldown: 0,
+    eventGapTimer: 0,
     puppy: { active: false, x: 90, y: 470, targetX: 90, targetY: 470, facing: 1, walkPhase: 0, fetchCooldown: 5, carryingToy: null, needRescue: false, rescueTimer: 0, rescueCooldown: 12, peaceBuff: 0 },
     boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, speed: 135, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
     robot: { active: false, x: 225, y: 540, timer: 0 },
@@ -334,15 +354,20 @@
       duration: 45 + Math.min(10, extra * 2),
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
-      hasBoss: stageNum % 2 === 0,
-      actionInterval: Math.max(2.6, 3.6 - extra * 0.15),
-      messRate: 1.12 + extra * 0.06,
+      hasBoss: true,
+      hasVideoCall: true,
+      videoTargetMess: 36,
+      bossHp: Math.min(18, 12 + extra),
+      bossSpeed: Math.min(275, 165 + extra * 28),
+      bossActionInterval: Math.max(4.4, 5.6 - extra * 0.2),
+      actionInterval: Math.max(2.7, 3.8 - extra * 0.16),
+      messRate: 1.08 + extra * 0.06,
       maxSpills: 3,
       maxScribbles: 3,
-      spillCooldown: 7.5,
-      scribbleCooldown: 7.0,
-      rewardBase: 440 + extra * 60,
-      intro: `${stageNum}단계: 끝없는 조카들의 에너지! 황금손으로 제압하세요!`
+      spillCooldown: 8.0,
+      scribbleCooldown: 7.5,
+      rewardBase: 460 + extra * 70,
+      intro: `${stageNum}단계: 초고속 태풍이 등장! 만화 틀기와 황금손으로 제압하세요!`
     };
   }
 
@@ -443,6 +468,7 @@
     state.fightCooldown = 9.0;
     state.fight = { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] };
     state.tickleCooldown = 11.0;
+    state.eventGapTimer = 5.0;
     state.puppy = {
       active: Boolean(cfg.hasPuppy),
       x: 92,
@@ -458,9 +484,9 @@
       rescueCooldown: 10.0,
       peaceBuff: 0
     };
-    // 단계가 올라갈수록 태풍이 이동 속도가 빨라져 클릭 난이도 상승 (4단계: 135 -> 5단계: 168 -> 이후 +28/단계, 최대 290)
-    const bossStageOffset = Math.max(0, cfg.stage - 4);
-    const bossSpeed = Math.min(290, 135 + bossStageOffset * 33);
+    // 단계별 설정된 태풍이 체력/속도 적용
+    const bossHp = cfg.bossHp || 12;
+    const bossSpeed = cfg.bossSpeed || Math.min(275, 130 + Math.max(0, cfg.stage - 4) * 32);
     state.boss = {
       active: Boolean(cfg.hasBoss),
       defeated: false,
@@ -470,9 +496,9 @@
       targetY: 360,
       speed: bossSpeed,
       walkPhase: 0,
-      hp: 12,
-      maxHp: 12,
-      actionTimer: 4.2,
+      hp: bossHp,
+      maxHp: bossHp,
+      actionTimer: cfg.bossActionInterval || 5.8,
       hitFlash: 0,
       stunTimer: 0,
       hypeTimer: 0
@@ -591,12 +617,20 @@
     const roll = Math.random();
     n.mischiefTimer = 1.4;
 
-    // 0. 돌발 이벤트: 황금 장난꾸러기 (간지럽히기 보스!)
-    const anyTickle = state.nephews.some((o) => o.tickleTimer > 0);
-    if (state.tickleCooldown <= 0 && !anyTickle && !state.fight.active && roll > 0.86) {
+    // 0. 돌발 이벤트 동시 폭주 방지 체크
+    const busyEvent =
+      state.eventGapTimer > 0 ||
+      state.timeLeft <= 5 ||
+      state.fight.active ||
+      state.puppy.needRescue ||
+      state.nephews.some((o) => o.tickleTimer > 0 || o.dangerTimer > 0);
+
+    // 0-1. 돌발 이벤트: 황금 장난꾸러기 (간지럽히기 보스)
+    if (!busyEvent && state.tickleCooldown <= 0 && roll > 0.87) {
       n.tickleTimer = 7.5;
       n.tickleLeft = 4;
-      state.tickleCooldown = 18.0;
+      state.tickleCooldown = 20.0;
+      state.eventGapTimer = 4.5;
       showToast(`${n.name} 황금 폭주! 4번 간지럽혀 보너스를 챙기세요!`, 2.4);
       window.soundManager.playGoldenHand();
       return;
@@ -604,17 +638,18 @@
 
     // 0-2. 돌발 이벤트: 조카 형제 싸움 말리기 (2명 이상일 때)
     if (
+      !busyEvent &&
       state.nephews.length >= 2 &&
-      !state.fight.active &&
       state.fightCooldown <= 0 &&
       state.tvTimer <= 0 &&
-      roll > 0.72 &&
-      roll <= 0.86
+      roll > 0.74 &&
+      roll <= 0.87
     ) {
       const other = state.nephews.find((o) => o !== n && o.dangerTimer <= 0 && o.tickleTimer <= 0);
       if (other) {
         state.fight = { active: true, x: 210, y: 385, tapsLeft: 4, pair: [n, other] };
-        state.fightCooldown = 20.0;
+        state.fightCooldown = 22.0;
+        state.eventGapTimer = 4.5;
         n.targetX = 186;
         n.targetY = 385;
         other.targetX = 234;
@@ -706,15 +741,22 @@
     if (state.scribbleCooldown > 0) state.scribbleCooldown = Math.max(0, state.scribbleCooldown - dt);
     if (state.fightCooldown > 0) state.fightCooldown = Math.max(0, state.fightCooldown - dt);
     if (state.tickleCooldown > 0) state.tickleCooldown = Math.max(0, state.tickleCooldown - dt);
+    if (state.eventGapTimer > 0) state.eventGapTimer = Math.max(0, state.eventGapTimer - dt);
     if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
 
-    // 엄빠 영상통화 불시 점검 (라운드 중반 1회 발동)
-    const callTriggerTime = Math.max(17, state.stageConfig.duration * 0.58);
-    if (!state.videoCallTriggered && state.timeLeft <= callTriggerTime && state.timeLeft > 15) {
+    // 엄빠 영상통화 불시 점검 (2단계 이상 라운드 중반 1회 발동)
+    const callTriggerTime = Math.max(17, state.stageConfig.duration * 0.56);
+    if (
+      state.stageConfig.hasVideoCall &&
+      !state.videoCallTriggered &&
+      state.timeLeft <= callTriggerTime &&
+      state.timeLeft > 15
+    ) {
+      const targetMess = state.stageConfig.videoTargetMess || 38;
       state.videoCallTriggered = true;
-      state.videoCall = { active: true, timer: 6.0, maxTimer: 6.0, targetMess: 38 };
+      state.videoCall = { active: true, timer: 6.0, maxTimer: 6.0, targetMess };
       window.soundManager.playPhoneRing();
-      showToast("엄빠 영상통화! 6초 안에 난장판 38% 이하 유지!", 2.5);
+      showToast(`엄빠 영상통화! 6초 안에 난장판 ${targetMess}% 이하 유지!`, 2.5);
     }
 
     if (state.videoCall.active) {
@@ -833,11 +875,20 @@
           window.soundManager.playPuppyBark();
         }
       } else {
-        // 가끔 조카가 콩이 꼬리를 잡으려 함 (보호 미션 발생)
-        if (p.rescueCooldown <= 0 && !p.carryingToy && state.tvTimer <= 0 && Math.random() < 0.015) {
+        // 가끔 조카가 콩이 꼬리를 잡으려 함 (다른 돌발 이벤트와 겹치지 않게 제어)
+        if (
+          p.rescueCooldown <= 0 &&
+          state.eventGapTimer <= 0 &&
+          !state.fight.active &&
+          !p.carryingToy &&
+          state.tvTimer <= 0 &&
+          state.timeLeft > 6 &&
+          Math.random() < 0.014
+        ) {
           p.needRescue = true;
-          p.rescueTimer = 6.5;
-          p.rescueCooldown = 17.0;
+          p.rescueTimer = 7.0;
+          p.rescueCooldown = 19.0;
+          state.eventGapTimer = 4.5;
           showToast("콩이가 꼬리를 잡혔어요! 빠르게 터치해 구출하세요!", 2.4);
           window.soundManager.playPuppyBark();
         }
@@ -911,7 +962,7 @@
 
         b.actionTimer -= dt;
         if (b.actionTimer <= 0) {
-          b.actionTimer = 5.8;
+          b.actionTimer = state.stageConfig.bossActionInterval || 6.0;
           if (Math.random() < 0.65) {
             // 패턴 1: 장난감 3연발 부채꼴 폭격!
             [-42, 0, 42].forEach((ox) => {
@@ -929,7 +980,7 @@
     }
 
     // 조카 AI 업데이트
-    let cryingCount = state.fight.active ? 1.4 : 0;
+    let cryingCount = state.fight.active ? 1.1 : 0;
     state.nephews.forEach((n, idx) => {
       if (n.mischiefTimer > 0) n.mischiefTimer = Math.max(0, n.mischiefTimer - dt);
 
@@ -1030,18 +1081,18 @@
       }
     });
 
-    const clutterCount = state.toys.length * 0.65 + state.messes.length * 1.05;
+    const clutterCount = state.toys.length * 0.62 + state.messes.length * 1.0;
     if (clutterCount > 0) {
-      state.messGauge += clutterCount * 0.5 * state.stageConfig.messRate * dt;
+      state.messGauge += clutterCount * 0.46 * state.stageConfig.messRate * dt;
     } else {
-      state.messGauge = Math.max(0, state.messGauge - 3.2 * dt);
+      state.messGauge = Math.max(0, state.messGauge - 3.5 * dt);
     }
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
     if (cryingCount > 0) {
-      state.cryGauge += cryingCount * 4.2 * ct.cryRateMult * dt;
+      state.cryGauge += cryingCount * 3.8 * ct.cryRateMult * dt;
     } else {
-      state.cryGauge = Math.max(0, state.cryGauge - 3.6 * dt);
+      state.cryGauge = Math.max(0, state.cryGauge - 4.0 * dt);
     }
 
     state.messGauge = Math.min(100, Math.max(0, state.messGauge));
@@ -1422,11 +1473,11 @@
         toy.y = Math.max(240, Math.min(580, pos.y));
         const dragDist = Math.hypot(pos.x - state.dragItem.startX, pos.y - state.dragItem.startY);
         if (dragDist > 26) {
-          state.messGauge = Math.min(100, state.messGauge + 5);
-          state.shakeTimer = 0.2;
+          state.messGauge = Math.min(100, state.messGauge + 4);
+          state.shakeTimer = 0.18;
           resetCombo();
           addParticles(toy.x, toy.y, "#e84c4c", 6);
-          addFloatText(toy.x, toy.y - 24, "수납함에 넣어야죠! +5%", "#d9382e");
+          addFloatText(toy.x, toy.y - 24, "수납함에 넣어야죠! +4%", "#d9382e");
           window.soundManager.playWrongSnack();
         }
       }
@@ -1455,25 +1506,25 @@
           registerCombo(hitNephew.x, hitNephew.y - 24);
           window.soundManager.playEatYummy();
         } else if (hitNephew.want) {
-          state.cryGauge = Math.min(100, state.cryGauge + 8);
-          state.shakeTimer = 0.22;
+          state.cryGauge = Math.min(100, state.cryGauge + 7);
+          state.shakeTimer = 0.2;
           resetCombo();
           addParticles(hitNephew.x, hitNephew.y - 16, "#e84c4c", 8);
-          addFloatText(hitNephew.x, hitNephew.y - 46, "이거 말고요! 울음 +8%", "#d9382e");
+          addFloatText(hitNephew.x, hitNephew.y - 46, "이거 말고요! 울음 +7%", "#d9382e");
           window.soundManager.playWrongSnack();
         } else {
-          state.cryGauge = Math.min(100, state.cryGauge + 5);
-          state.shakeTimer = 0.18;
+          state.cryGauge = Math.min(100, state.cryGauge + 4);
+          state.shakeTimer = 0.16;
           resetCombo();
-          addFloatText(hitNephew.x, hitNephew.y - 46, "배 안 고파요! +5%", "#d9382e");
+          addFloatText(hitNephew.x, hitNephew.y - 46, "배 안 고파요! +4%", "#d9382e");
           window.soundManager.playWrongSnack();
         }
       } else if (pos.y < renderer.logicalH - 12) {
-        state.messGauge = Math.min(100, state.messGauge + 6);
-        state.shakeTimer = 0.2;
+        state.messGauge = Math.min(100, state.messGauge + 5);
+        state.shakeTimer = 0.18;
         resetCombo();
         addParticles(pos.x, pos.y, "#f0b26c", 8);
-        addFloatText(pos.x, Math.max(60, pos.y - 20), "간식을 흘렸어요! +6%", "#d9382e");
+        addFloatText(pos.x, Math.max(60, pos.y - 20), "간식을 흘렸어요! +5%", "#d9382e");
         window.soundManager.playWrongSnack();
       }
     }
