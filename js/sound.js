@@ -405,6 +405,36 @@ class SoundManager {
     this.playTone(860, 0.07, "sine", 0.13, 1180, 0.07);
   }
 
+  // 귀여운 강아지 '콩이' 멍멍!
+  playPuppyBark() {
+    this.playTone(460, 0.07, "triangle", 0.15, 720, 0);
+    this.playTone(720, 0.06, "triangle", 0.12, 390, 0.06);
+    this.playTone(500, 0.07, "triangle", 0.15, 780, 0.16);
+    this.playTone(780, 0.06, "triangle", 0.12, 420, 0.22);
+  }
+
+  // 개구쟁이 보스 '태풍이' 등장 징글!
+  playBossAppear() {
+    const notes = [330, 392, 494, 659];
+    notes.forEach((n, i) => {
+      this.playTone(n, 0.12, "sawtooth", 0.09, n * 1.06, i * 0.09);
+    });
+  }
+
+  // 보스 태풍이 뿅망치/꿀밤 제지음
+  playBossHit() {
+    this.playTone(520, 0.08, "triangle", 0.16, 260, 0);
+    this.playTone(740, 0.07, "sine", 0.13, 1020, 0.05);
+  }
+
+  // 보스 태풍이 항복 대성공 팡파레!
+  playBossDefeat() {
+    const notes = [523, 659, 784, 1046, 1319, 1568];
+    notes.forEach((n, i) => {
+      this.playTone(n, i === 5 ? 0.35 : 0.13, "triangle", 0.15, null, i * 0.08);
+    });
+  }
+
   // 스테이지 클리어 팡파레
   playWin() {
     const notes = [523, 659, 784, 1046, 1319];
