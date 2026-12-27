@@ -307,6 +307,11 @@
   const btnReplayOpening = document.getElementById("btn-replay-opening");
 
   const overlayTitle = document.getElementById("overlay-title");
+  const overlayGuide = document.getElementById("overlay-guide");
+  const guideCaretakerBadge = document.getElementById("guide-caretaker-badge");
+  const chkSkipGuide = document.getElementById("chk-skip-guide");
+  const btnGuideStart = document.getElementById("btn-guide-start");
+  const btnGuideBack = document.getElementById("btn-guide-back");
   const overlayResult = document.getElementById("overlay-result");
   const overlayShop = document.getElementById("overlay-shop");
   const overlayPause = document.getElementById("overlay-pause");
@@ -331,6 +336,7 @@
       stage: 1,
       coins: 0,
       caretaker: "uncle",
+      skipGuide: false,
       upgrades: { mop: 0, magnet: 0, tv: 0 },
       costumes: [],
       equippedCostumes: { head: null, face: null, neck: null, back: null },
@@ -355,6 +361,7 @@
           stage: p.stage || 1,
           coins: p.coins || 0,
           caretaker: p.caretaker === "aunt" ? "aunt" : "uncle",
+          skipGuide: Boolean(p.skipGuide),
           upgrades: { ...base.upgrades, ...(p.upgrades || {}) },
           costumes: Array.isArray(p.costumes) ? p.costumes : [],
           equippedCostumes: eq,
@@ -633,6 +640,7 @@
     }
 
     overlayTitle.classList.add("hidden");
+    overlayGuide.classList.add("hidden");
     overlayResult.classList.add("hidden");
     overlayShop.classList.add("hidden");
     overlayPause.classList.add("hidden");
@@ -1961,14 +1969,40 @@
     });
   }
 
+  function openGuideModal() {
+    const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
+    const roleDesc = ct.id === "uncle" ? "청소 & 수습 특화" : "간식 & 진정 특화";
+    guideCaretakerBadge.textContent = `${ct.name} (${roleDesc}) 준비 완료!`;
+    chkSkipGuide.checked = Boolean(saveData.skipGuide);
+    overlayTitle.classList.add("hidden");
+    overlayGuide.classList.remove("hidden");
+  }
+
   document.querySelectorAll(".char-select-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       saveData.caretaker = btn.dataset.select === "aunt" ? "aunt" : "uncle";
       persistSave();
       syncCaretakerCards();
       window.soundManager.playButtonClick();
-      startStage(saveData.stage);
+      if (saveData.skipGuide) {
+        startStage(saveData.stage);
+      } else {
+        openGuideModal();
+      }
     });
+  });
+
+  btnGuideStart.addEventListener("click", () => {
+    saveData.skipGuide = chkSkipGuide.checked;
+    persistSave();
+    window.soundManager.playButtonClick();
+    startStage(saveData.stage);
+  });
+
+  btnGuideBack.addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    overlayGuide.classList.add("hidden");
+    overlayTitle.classList.remove("hidden");
   });
 
   btnNext.addEventListener("click", () => {
