@@ -187,24 +187,24 @@
       id: "mop",
       name: "왕 스펀지 & 지우개",
       desc: "주스 흡수 및 벽 낙서 지우는 속도 크게 증가",
-      baseCost: 100,
-      stepCost: 80,
+      baseCost: 250,
+      stepCost: 250,
       maxLevel: 5
     },
     {
       id: "magnet",
       name: "대형 장난감 함",
       desc: "장난감 수납 인식 범위 및 정리 보너스 확대",
-      baseCost: 100,
-      stepCost: 80,
+      baseCost: 250,
+      stepCost: 250,
       maxLevel: 5
     },
     {
       id: "tv",
       name: "몽글삐약 TV 구독",
       desc: "만화 틀기 스킬 지속시간 +1.5초 증가",
-      baseCost: 120,
-      stepCost: 90,
+      baseCost: 300,
+      stepCost: 300,
       maxLevel: 5
     }
   ];
@@ -216,19 +216,20 @@
     back: "등/날개"
   };
 
+  // 입문(500~1,300) -> 중급(1,600~3,000) -> 프리미엄(4,200~6,800) 등급별 차등 가격 책정
   const COSTUME_DEFS = [
-    { id: "dino", slot: "head", name: "초록 공룡 모자", desc: "[머리] 귀여운 공룡 뿔 모자 착용", cost: 220 },
-    { id: "bunny", slot: "head", name: "분홍 토끼 머리띠", desc: "[머리] 쫑긋 솟은 토끼 귀 머리띠", cost: 220 },
-    { id: "bear_hat", slot: "head", name: "아기 곰돌이 비니", desc: "[머리] 포근한 갈색 곰돌이 귀 모자", cost: 260 },
-    { id: "cat_ears", slot: "head", name: "치즈 고양이 귀", desc: "[머리] 쫑긋 주황 고양이 귀 머리띠", cost: 260 },
-    { id: "crown", slot: "head", name: "황금 미니 왕관", desc: "[머리] 반짝이는 꼬마 대장 왕관", cost: 380 },
-    { id: "shades", slot: "face", name: "별빛 선글라스", desc: "[얼굴] 장난꾸러기 힙합 선글라스", cost: 300 },
-    { id: "glasses", slot: "face", name: "동글이 뿔테 안경", desc: "[얼굴] 똑똑해 보이는 동그란 안경", cost: 240 },
-    { id: "blush_star", slot: "face", name: "반짝이 볼 스티커", desc: "[얼굴] 양 볼에 붙이는 별 스티커", cost: 200 },
-    { id: "bowtie", slot: "neck", name: "빨간 나비넥타이", desc: "[목/리본] 턱 아래 앙증맞은 나비넥타이", cost: 240 },
-    { id: "scarf", slot: "neck", name: "몽글 노란 스카프", desc: "[목/리본] 따뜻하고 귀여운 목도리", cost: 260 },
-    { id: "angel_wings", slot: "back", name: "하얀 천사 날개", desc: "[등/날개] 팔랑팔랑 움직이는 천사 날개", cost: 420 },
-    { id: "mini_cape", slot: "back", name: "슈퍼 히어로 망토", desc: "[등/날개] 펄럭이는 하늘색 미니 망토", cost: 400 }
+    { id: "blush_star", slot: "face", name: "반짝이 볼 스티커", desc: "[얼굴] 양 볼에 붙이는 별 스티커", cost: 500 },
+    { id: "bowtie", slot: "neck", name: "빨간 나비넥타이", desc: "[목/리본] 턱 아래 앙증맞은 나비넥타이", cost: 800 },
+    { id: "glasses", slot: "face", name: "동글이 뿔테 안경", desc: "[얼굴] 똑똑해 보이는 동그란 안경", cost: 1100 },
+    { id: "scarf", slot: "neck", name: "몽글 노란 스카프", desc: "[목/리본] 따뜻하고 귀여운 목도리", cost: 1300 },
+    { id: "dino", slot: "head", name: "초록 공룡 모자", desc: "[머리] 귀여운 공룡 뿔 모자 착용", cost: 1600 },
+    { id: "bunny", slot: "head", name: "분홍 토끼 머리띠", desc: "[머리] 쫑긋 솟은 토끼 귀 머리띠", cost: 1800 },
+    { id: "shades", slot: "face", name: "별빛 선글라스", desc: "[얼굴] 장난꾸러기 힙합 선글라스", cost: 2200 },
+    { id: "bear_hat", slot: "head", name: "아기 곰돌이 비니", desc: "[머리] 포근한 갈색 곰돌이 귀 모자", cost: 2600 },
+    { id: "cat_ears", slot: "head", name: "치즈 고양이 귀", desc: "[머리] 쫑긋 주황 고양이 귀 머리띠", cost: 3000 },
+    { id: "mini_cape", slot: "back", name: "슈퍼 히어로 망토", desc: "[등/날개] 펄럭이는 하늘색 미니 망토", cost: 4200 },
+    { id: "crown", slot: "head", name: "황금 미니 왕관", desc: "[머리] 반짝이는 꼬마 대장 왕관", cost: 5500 },
+    { id: "angel_wings", slot: "back", name: "하얀 천사 날개", desc: "[등/날개] 팔랑팔랑 움직이는 천사 날개", cost: 6800 }
   ];
 
   const CODEX_DEFS = [
@@ -484,7 +485,7 @@
   function awardInstantCoins(amount, x, y) {
     saveData.coins += amount;
     state.bonusCoins += amount;
-    elCoins.textContent = `${saveData.coins}원`;
+    elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
     if (x !== undefined) {
       addFloatText(x, y, `+${amount}원`, "#d98200");
     }
@@ -1286,7 +1287,7 @@
       btnNext.classList.add("hidden");
     }
 
-    elCoins.textContent = `${saveData.coins}원`;
+    elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
     overlayResult.classList.remove("hidden");
   }
 
@@ -1307,7 +1308,7 @@
     elTimer.textContent = `${secs}초`;
     elTimer.classList.toggle("urgent", isUrgent);
     elTimerBox.classList.toggle("urgent", isUrgent);
-    elCoins.textContent = `${saveData.coins}원`;
+    elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
 
     const messPct = Math.round(state.messGauge);
     const cryPct = Math.round(state.cryGauge);
@@ -1815,7 +1816,7 @@
   // 상점 / 코스튬 / 말썽 도감 렌더링
   function openShop(tab = currentShopTab) {
     currentShopTab = tab;
-    shopCoins.textContent = `${saveData.coins}원`;
+    shopCoins.textContent = `${saveData.coins.toLocaleString()}원`;
     shopList.innerHTML = "";
 
     document.querySelectorAll(".shop-tab").forEach((t) => {
@@ -1839,7 +1840,7 @@
         const buyBtn = document.createElement("button");
         buyBtn.type = "button";
         buyBtn.className = "buy-btn";
-        buyBtn.textContent = isMax ? "최대" : `${cost}원`;
+        buyBtn.textContent = isMax ? "최대" : `${cost.toLocaleString()}원`;
         buyBtn.disabled = isMax || saveData.coins < cost;
         buyBtn.addEventListener("click", () => {
           if (saveData.coins < cost || isMax) return;
@@ -1847,7 +1848,7 @@
           saveData.upgrades[u.id] = lv + 1;
           persistSave();
           window.soundManager.playCoinBuy();
-          elCoins.textContent = `${saveData.coins}원`;
+          elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
           openShop("upgrades");
         });
         row.appendChild(buyBtn);
@@ -1889,7 +1890,7 @@
             openShop("costumes");
           });
         } else {
-          btn.textContent = `${c.cost}원`;
+          btn.textContent = `${c.cost.toLocaleString()}원`;
           btn.disabled = saveData.coins < c.cost;
           btn.addEventListener("click", () => {
             if (saveData.coins < c.cost) return;
@@ -1899,7 +1900,7 @@
             state.equippedCostumes = { ...saveData.equippedCostumes };
             persistSave();
             window.soundManager.playCoinBuy();
-            elCoins.textContent = `${saveData.coins}원`;
+            elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
             openShop("costumes");
           });
         }
@@ -1932,7 +1933,7 @@
             saveData.coins += d.reward;
             persistSave();
             window.soundManager.playCoinBuy();
-            elCoins.textContent = `${saveData.coins}원`;
+            elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
             openShop("codex");
           });
         } else {
