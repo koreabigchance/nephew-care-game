@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>조카를 부탁해! - 거실 방어전</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div id="app">
+    <div id="game-shell">
+      <!-- 상단 HUD (참고 이미지 스타일 따뜻한 크림/골드 엠보싱) -->
+      <header id="hud">
+        <div class="hud-top">
+          <div class="badge stage-badge" id="hud-stage">1단계</div>
+          <div class="timer-box" id="timer-box">
+            <span class="timer-label">엄빠 귀가까지</span>
+            <div class="timer-row">
+              <svg class="hud-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="13" r="8" fill="#fff5e6" stroke="#c85a44" stroke-width="2.2" />
+                <path d="M5 6 L8 4 M19 6 L16 4" stroke="#c85a44" stroke-width="2.2" stroke-linecap="round" />
+                <path d="M12 9 V13 L15 15" stroke="#5a3e28" stroke-width="2" stroke-linecap="round" fill="none" />
+              </svg>
+              <span class="timer-value" id="hud-timer">30초</span>
+            </div>
+          </div>
+          <div class="hud-right">
+            <div class="badge coin-badge">
+              <svg class="hud-svg coin-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" fill="#ffd24c" stroke="#b87d14" stroke-width="2" />
+                <circle cx="12" cy="12" r="6" fill="#ffe680" stroke="#d99b1e" stroke-width="1.2" />
+              </svg>
+              <span id="hud-coins">0원</span>
+            </div>
+            <button id="btn-sound" class="icon-btn" type="button" title="소리 켜기/끄기">소리 켜짐</button>
+            <button id="btn-settings" class="icon-btn settings-btn" type="button" title="일시정지 및 설정">
+              <svg class="gear-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 15.5A3.5 3.5 0 1 0 12 8.5a3.5 3.5 0 0 0 0 7Z" fill="none" stroke="#4d3522"
+                  stroke-width="2.2" />
+                <path
+                  d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"
+                  fill="none" stroke="#4d3522" stroke-width="2" stroke-linejoin="round" />
+              </svg>
+              <span>설정</span>
+            </button>
+          </div>
+        </div>
+        <div class="gauges">
+          <div class="gauge-item">
+            <div class="gauge-header">
+              <span>집 난장판</span>
+              <span class="gauge-pct mess-pct" id="mess-text">0%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill mess-fill" id="mess-bar"></div>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-header">
+              <span>조카 울음</span>
+              <span class="gauge-pct cry-pct" id="cry-text">0%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill cry-fill" id="cry-bar"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 메인 2D 캔버스 영역 -->
+      <main id="stage-wrap">
+        <canvas id="game-canvas" width="450" height="620"></canvas>
+        <div id="toast-banner" class="hidden"></div>
+      </main>
+
+      <!-- 하단 간식 트레이 및 치트키 스킬 -->
+      <footer id="controls">
+        <div class="tray-section">
+          <div class="section-title">간식 드래그</div>
+          <div class="snack-tray">
+            <button class="snack-btn" data-snack="milk" type="button">
+              <svg class="snack-svg" viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M11 13 L20 6 L29 13 Z" fill="#82c4f8" stroke="#4d7ea8" stroke-width="2"
+                  stroke-linejoin="round" />
+                <rect x="11" y="13" width="18" height="22" rx="3" fill="#ffffff" stroke="#4d7ea8" stroke-width="2" />
+                <rect x="12" y="21" width="16" height="8" fill="#bfe3ff" />
+                <text x="20" y="27" text-anchor="middle" font-size="6.5" font-weight="900" fill="#2c5d8a">MILK</text>
+              </svg>
+              <span>우유</span>
+            </button>
+            <button class="snack-btn" data-snack="cookie" type="button">
+              <svg class="snack-svg" viewBox="0 0 40 40" aria-hidden="true">
+                <circle cx="20" cy="20" r="14" fill="#e6a55c" stroke="#995d22" stroke-width="2.2" />
+                <circle cx="15" cy="15" r="2.5" fill="#5e3414" />
+                <circle cx="25" cy="14" r="2.2" fill="#5e3414" />
+                <circle cx="21" cy="22" r="2.8" fill="#5e3414" />
+                <circle cx="14" cy="25" r="2.2" fill="#5e3414" />
+                <circle cx="26" cy="26" r="2.1" fill="#5e3414" />
+              </svg>
+              <span>쿠키</span>
+            </button>
+            <button class="snack-btn" data-snack="berry" type="button">
+              <svg class="snack-svg" viewBox="0 0 40 40" aria-hidden="true">
+                <path d="M20 34 C11 33 8 22 10 15 C12 11 28 11 30 15 C32 22 29 33 20 34 Z" fill="#f25767"
+                  stroke="#b52d3c" stroke-width="2" />
+                <path d="M13 13 Q20 17 27 13 L23 8 Q20 11 17 8 Z" fill="#5bc47d" stroke="#368750" stroke-width="1.6"
+                  stroke-linejoin="round" />
+                <circle cx="16" cy="20" r="1.2" fill="#fff2b2" />
+                <circle cx="23" cy="19" r="1.2" fill="#fff2b2" />
+                <circle cx="19" cy="26" r="1.2" fill="#fff2b2" />
+                <circle cx="24" cy="25" r="1.2" fill="#fff2b2" />
+                <circle cx="15" cy="27" r="1.2" fill="#fff2b2" />
+              </svg>
+              <span>딸기</span>
+            </button>
+          </div>
+        </div>
+        <div class="skill-section">
+          <div class="section-title">비상 치트키</div>
+          <div class="skill-tray">
+            <button class="skill-btn" id="btn-skill-tv" type="button">
+              <svg class="skill-svg" viewBox="0 0 40 34" aria-hidden="true">
+                <path d="M14 8 L10 2 M26 8 L30 2" stroke="#6e4b2e" stroke-width="2.2" stroke-linecap="round" />
+                <circle cx="10" cy="2" r="2" fill="#f0745d" />
+                <circle cx="30" cy="2" r="2" fill="#54a0ff" />
+                <rect x="4" y="7" width="32" height="23" rx="6" fill="#6b5241" stroke="#453022" stroke-width="2" />
+                <rect x="7.5" y="10.5" width="21" height="16" rx="3" fill="#9ee2ff" />
+                <circle cx="15" cy="19" r="4.2" fill="#ffe047" stroke="#c98b18" stroke-width="1.2" />
+                <circle cx="22.5" cy="18.5" r="3.6" fill="#ffffff" stroke="#62a8d8" stroke-width="1.2" />
+                <circle cx="32" cy="14" r="1.8" fill="#ffd24c" />
+                <circle cx="32" cy="20" r="1.8" fill="#ff8fab" />
+              </svg>
+              <span class="skill-name">만화 틀기</span>
+              <span class="skill-cd" id="cd-tv">준비됨</span>
+            </button>
+            <button class="skill-btn" id="btn-skill-bot" type="button">
+              <svg class="skill-svg" viewBox="0 0 40 34" aria-hidden="true">
+                <path d="M8 22 L3 26 M32 22 L37 26" stroke="#48ad8f" stroke-width="2.2" stroke-linecap="round" />
+                <ellipse cx="20" cy="19" rx="14" ry="11" fill="#f7fbfc" stroke="#3d8c74" stroke-width="2.2" />
+                <ellipse cx="20" cy="17" rx="11" ry="8" fill="#d8f5ec" />
+                <circle cx="20" cy="17" r="4.2" fill="#53b89a" stroke="#ffffff" stroke-width="1.5" />
+                <circle cx="14" cy="21" r="1.3" fill="#3d5c53" />
+                <circle cx="26" cy="21" r="1.3" fill="#3d5c53" />
+                <path d="M18 22 Q20 24 22 22" stroke="#3d5c53" stroke-width="1.4" fill="none" stroke-linecap="round" />
+              </svg>
+              <span class="skill-name">로봇청소기</span>
+              <span class="skill-cd" id="cd-bot">준비됨</span>
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      <!-- 타이틀 / 보호자 캐릭터 선택 오버레이 (참고 이미지 반영) -->
+      <section id="overlay-title" class="overlay">
+        <div class="modal-card char-select-card">
+          <div class="title-logo-wrap">
+            <h1 class="game-title">조카를 부탁해!</h1>
+            <div class="ribbon-banner">캐릭터를 선택해 주세요!</div>
+            <p class="subtitle compact-sub">엄빠가 돌아오기 전까지 조카들을 돌볼 보호자를 골라보세요!</p>
+          </div>
+
+          <div class="char-grid">
+            <!-- 남성 캐릭터: 삼촌 -->
+            <div class="char-card" data-caretaker="uncle">
+              <div class="char-art-box">
+                <img class="char-img" src="assets/images/caretaker_uncle.png" alt="삼촌 일러스트" />
+              </div>
+              <div class="char-name-pill uncle-pill">삼촌</div>
+              <div class="char-role">청소 &amp; 수습형</div>
+              <div class="char-stats">
+                <div class="stat-row">
+                  <span>청소 속도</span>
+                  <div class="stat-dots">
+                    <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+                  </div>
+                </div>
+                <div class="stat-row">
+                  <span>간식 준비</span>
+                  <div class="stat-dots">
+                    <i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i>
+                  </div>
+                </div>
+              </div>
+              <button class="char-select-btn" data-select="uncle" type="button">선택하기</button>
+            </div>
+
+            <!-- 여성 캐릭터: 고모 -->
+            <div class="char-card" data-caretaker="aunt">
+              <div class="char-art-box">
+                <img class="char-img" src="assets/images/caretaker_aunt.png" alt="고모 일러스트" />
+              </div>
+              <div class="char-name-pill aunt-pill">고모</div>
+              <div class="char-role">간식 &amp; 진정형</div>
+              <div class="char-stats">
+                <div class="stat-row">
+                  <span>청소 속도</span>
+                  <div class="stat-dots">
+                    <i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i>
+                  </div>
+                </div>
+                <div class="stat-row">
+                  <span>간식 준비</span>
+                  <div class="stat-dots">
+                    <i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i>
+                  </div>
+                </div>
+              </div>
+              <button class="char-select-btn" data-select="aunt" type="button">선택하기</button>
+            </div>
+          </div>
+
+          <div class="title-footer-btns">
+            <button id="btn-open-shop-title" class="secondary-btn compact-btn" type="button">도구 업그레이드</button>
+            <button id="btn-open-settings-title" class="secondary-btn compact-btn" type="button">설정</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 스테이지 결과 오버레이 -->
+      <section id="overlay-result" class="overlay hidden">
+        <div class="modal-card">
+          <h2 id="result-title">무사히 지켜냈습니다!</h2>
+          <div id="result-stars" class="stars-row"></div>
+          <p id="result-desc" class="subtitle"></p>
+          <div class="reward-box">
+            <span>획득한 수고비</span>
+            <strong id="result-reward">+0원</strong>
+          </div>
+          <div class="btn-group">
+            <button id="btn-next" class="primary-btn" type="button">다음 단계 도전</button>
+            <button id="btn-retry" class="secondary-btn" type="button">다시 도전하기</button>
+            <button id="btn-open-shop-result" class="secondary-btn" type="button">도구 업그레이드</button>
+            <button id="btn-change-char" class="secondary-btn" type="button">보호자 변경하기</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 업그레이드 상점 오버레이 -->
+      <section id="overlay-shop" class="overlay hidden">
+        <div class="modal-card">
+          <h2>돌봄 도구 업그레이드</h2>
+          <p class="subtitle">보유 수고비: <strong id="shop-coins">0원</strong></p>
+          <div class="shop-list" id="shop-list"></div>
+          <button id="btn-close-shop" class="primary-btn" type="button">닫기</button>
+        </div>
+      </section>
+
+      <!-- 일시정지 및 설정 오버레이 -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="modal-card">
+          <h2 id="pause-title">일시정지 및 설정</h2>
+          <div class="settings-box">
+            <div class="setting-row">
+              <span>전체 소리 (BGM / 효과음)</span>
+              <button id="btn-sound" class="toggle-pill on" type="button">켜짐</button>
+            </div>
+            <div class="setting-row volume-row">
+              <span>배경음악 크기</span>
+              <input id="bgm-volume" type="range" min="0" max="100" value="40" />
+            </div>
+          </div>
+          <div class="btn-group">
+            <button id="btn-resume" class="primary-btn" type="button">계속하기</button>
+            <button id="btn-pause-retry" class="secondary-btn" type="button">현재 단계 다시하기</button>
+            <button id="btn-pause-exit" class="secondary-btn" type="button">메인 화면으로 나가기</button>
+            <button id="btn-reset-progress" class="secondary-btn danger-btn" type="button">1단계부터 새로 시작 (초기화)</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="js/sound.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+
+</html>
