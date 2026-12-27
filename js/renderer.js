@@ -1,0 +1,1804 @@
+// 2D 캐주얼 동화 일러스트 고퀄리티 캔버스 렌더러 (참고 이미지 기반 전면 업그레이드)
+class GameRenderer {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.logicalW = 450;
+    this.logicalH = 620;
+    this.setupHiDPI();
+  }
+
+  setupHiDPI() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = this.logicalW * dpr;
+    this.canvas.height = this.logicalH * dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  drawStar(ctx, cx, cy, spikes, outerR, innerR) {
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerR);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+      rot += step;
+    }
+    ctx.closePath();
+  }
+
+  drawMusicNote(ctx, x, y, color, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(-3, 4, 3.5, 2.5, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, 3);
+    ctx.lineTo(0, -7);
+    ctx.lineTo(6, -5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  render(state, time) {
+    const ctx = this.ctx;
+    const W = this.logicalW;
+    const H = this.logicalH;
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.save();
+    if (state.shakeTimer > 0) {
+      const mag = state.shakeTimer * 18;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
+
+    this.drawLivingRoom(ctx, W, H, state, time);
+    this.drawToyBox(ctx, state.toyBox, state.dragItem && state.dragItem.type === "toy", time);
+
+    // 벽 낙서 및 바닥 주스 얼룩
+    state.messes.forEach((m) => this.drawMess(ctx, m, time));
+
+    // 바닥 장난감
+    state.toys.forEach((t) => {
+      if (state.dragItem && state.dragItem.type === "toy" && state.dragItem.ref === t) return;
+      this.drawToy(ctx, t, false);
+    });
+
+    // 로봇청소기
+    if (state.robot.active) {
+      this.drawRobotVacuum(ctx, state.robot, time);
+    }
+
+    // 조카들 (Y좌표 정렬로 원근감 유지)
+    const sortedNephews = [...state.nephews].sort((a, b) => a.y - b.y);
+    sortedNephews.forEach((n) => this.drawNephew(ctx, n, time));
+
+    // 드래그 중인 아이템
+    if (state.dragItem) {
+      if (state.dragItem.type === "toy") {
+        this.drawToy(ctx, { ...state.dragItem.ref, x: state.pointer.x, y: state.pointer.y }, true);
+      } else if (state.dragItem.type === "snack") {
+        this.drawSnackIcon(ctx, state.dragItem.snack, state.pointer.x, state.pointer.y, 1.45);
+      }
+    }
+
+    // 파티클 및 떠오르는 텍스트
+    state.particles.forEach((p) => this.drawParticle(ctx, p));
+    state.floatTexts.forEach((ft) => this.drawFloatText(ctx, ft));
+
+    // 귀가 15초 전 빨간색 긴급 피버타임 연출
+    if (state.running && state.timeLeft <= 15) {
+      this.drawUrgentFever(ctx, W, H, state, time);
+    }
+    ctx.restore();
+  }
+
+  // 귀가 임박 15초 긴급 피버타임 빨간 맥동 연출
+  drawUrgentFever(ctx, W, H, state, time) {
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(time * 9.5);
+    const alpha = 0.16 + pulse * 0.22;
+
+    // 화면 4면 빨간 긴급 비네트 테두리
+    const topG = ctx.createLinearGradient(0, 0, 0, 68);
+    topG.addColorStop(0, `rgba(232, 48, 48, ${alpha})`);
+    topG.addColorStop(1, "rgba(232, 48, 48, 0)");
+    ctx.fillStyle = topG;
+    ctx.fillRect(0, 0, W, 68);
+
+    const botG = ctx.createLinearGradient(0, H, 0, H - 68);
+    botG.addColorStop(0, `rgba(232, 48, 48, ${alpha})`);
+    botG.addColorStop(1, "rgba(232, 48, 48, 0)");
+    ctx.fillStyle = botG;
+    ctx.fillRect(0, H - 68, W, 68);
+
+    const leftG = ctx.createLinearGradient(0, 0, 48, 0);
+    leftG.addColorStop(0, `rgba(232, 48, 48, ${alpha})`);
+    leftG.addColorStop(1, "rgba(232, 48, 48, 0)");
+    ctx.fillStyle = leftG;
+    ctx.fillRect(0, 0, 48, H);
+
+    const rightG = ctx.createLinearGradient(W, 0, W - 48, 0);
+    rightG.addColorStop(0, `rgba(232, 48, 48, ${alpha})`);
+    rightG.addColorStop(1, "rgba(232, 48, 48, 0)");
+    ctx.fillStyle = rightG;
+    ctx.fillRect(W - 48, 0, 48, H);
+
+    // 붉은 점선 경고 프레임
+    ctx.strokeStyle = `rgba(235, 58, 48, ${0.45 + pulse * 0.45})`;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, W - 4, H - 4);
+
+    // 상단 긴급 피버타임 배너 (맥동 스케일)
+    const secs = Math.ceil(state.timeLeft);
+    const bScale = 1 + Math.sin(time * 12) * 0.04;
+    ctx.translate(W / 2, 22);
+    ctx.scale(bScale, bScale);
+
+    ctx.fillStyle = "rgba(217, 43, 35, 0.94)";
+    ctx.strokeStyle = "#fff3b0";
+    ctx.lineWidth = 2.4;
+    this.roundRect(ctx, -118, -14, 236, 28, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`귀가 임박! 서두르세요! (${secs}초)`, 0, 4);
+
+    ctx.restore();
+  }
+
+  // 오리지널 캐릭터 만화 화면: 구름 요정 '몽글이' & 새싹 병아리 '삐약이'
+  drawTvCartoon(ctx, time) {
+    ctx.save();
+    this.roundRect(ctx, 169, 64, 112, 66, 5);
+    ctx.clip();
+
+    const sky = ctx.createLinearGradient(169, 64, 169, 130);
+    sky.addColorStop(0, "#8ce0ff");
+    sky.addColorStop(1, "#e8fbff");
+    ctx.fillStyle = sky;
+    ctx.fillRect(169, 64, 112, 66);
+
+    const rainbow = ["#ff9aa2", "#ffdac1", "#fff3b0", "#b5ead7", "#a0c4ff"];
+    rainbow.forEach((c, i) => {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(225, 130, 48 - i * 3, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = "#8ce08a";
+    ctx.beginPath();
+    ctx.ellipse(225, 135, 66, 22, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 구름 요정 몽글이
+    const mJump = Math.abs(Math.sin(time * 6)) * 8;
+    const mx = 200 + Math.sin(time * 2.5) * 4;
+    const my = 110 - mJump;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#62a8d8";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(mx - 7, my + 2, 7, 0, Math.PI * 2);
+    ctx.arc(mx + 7, my + 2, 7, 0, Math.PI * 2);
+    ctx.arc(mx, my - 3, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffd24c";
+    ctx.beginPath();
+    ctx.moveTo(mx - 4, my - 11);
+    ctx.lineTo(mx - 3, my - 16);
+    ctx.lineTo(mx, my - 13);
+    ctx.lineTo(mx + 3, my - 16);
+    ctx.lineTo(mx + 4, my - 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#3c5f73";
+    ctx.beginPath();
+    ctx.arc(mx - 3.5, my - 1, 1.4, 0, Math.PI * 2);
+    ctx.arc(mx + 3.5, my - 1, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff9aa2";
+    ctx.beginPath();
+    ctx.arc(mx - 6, my + 1.5, 1.8, 0, Math.PI * 2);
+    ctx.arc(mx + 6, my + 1.5, 1.8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 새싹 병아리 삐약이
+    const pJump = Math.abs(Math.sin(time * 6 + 1.5)) * 10;
+    const px = 250 - Math.sin(time * 2.5) * 4;
+    const py = 112 - pJump;
+    ctx.fillStyle = "#ffe047";
+    ctx.strokeStyle = "#c98b18";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(px, py, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = "#48b062";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(px, py - 9);
+    ctx.lineTo(px, py - 14);
+    ctx.stroke();
+    ctx.fillStyle = "#62d67c";
+    ctx.beginPath();
+    ctx.ellipse(px - 3, py - 14, 3.2, 1.8, -0.4, 0, Math.PI * 2);
+    ctx.ellipse(px + 3, py - 14, 3.2, 1.8, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4a3222";
+    ctx.beginPath();
+    ctx.arc(px - 3.2, py - 1.5, 1.4, 0, Math.PI * 2);
+    ctx.arc(px + 3.2, py - 1.5, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ff7b29";
+    ctx.beginPath();
+    ctx.moveTo(px - 2.5, py + 1);
+    ctx.lineTo(px + 2.5, py + 1);
+    ctx.lineTo(px, py + 4);
+    ctx.closePath();
+    ctx.fill();
+
+    const noteY = 90 - ((time * 18) % 20);
+    this.drawMusicNote(ctx, 225, noteY, "#ff6b81", 0.9);
+    this.drawMusicNote(ctx, 186, noteY + 8, "#f6b93b", 0.75);
+
+    ctx.restore();
+  }
+
+  // 참고 이미지 스타일 동화풍 거실 배경 일러스트
+  drawLivingRoom(ctx, W, H, state, time) {
+    const outletDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "outlet");
+    const plantDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "plant");
+
+    // 1. 벽면 (은은한 크림 스트라이프 + 그라데이션)
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, 206);
+    wallGrad.addColorStop(0, "#f9eed8");
+    wallGrad.addColorStop(1, "#f2e1c3");
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(0, 0, W, 206);
+
+    ctx.fillStyle = "rgba(255, 252, 245, 0.42)";
+    for (let x = 0; x < W; x += 26) {
+      ctx.fillRect(x, 0, 11, 206);
+    }
+
+    // 몰딩 & 걸레받이
+    ctx.fillStyle = "#e3cca8";
+    ctx.fillRect(0, 0, W, 6);
+    ctx.fillStyle = "#f5e7d0";
+    ctx.fillRect(0, 194, W, 12);
+    ctx.strokeStyle = "#cfb490";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 194);
+    ctx.lineTo(W, 194);
+    ctx.moveTo(0, 206);
+    ctx.lineTo(W, 206);
+    ctx.stroke();
+
+    // 2. 따뜻한 원목 마루 바닥 (그라데이션 + 자연스러운 마루판자 이음새)
+    const floorGrad = ctx.createLinearGradient(0, 206, 0, H);
+    floorGrad.addColorStop(0, "#d4a472");
+    floorGrad.addColorStop(0.45, "#e0b382");
+    floorGrad.addColorStop(1, "#cca070");
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, 206, W, H - 206);
+
+    ctx.strokeStyle = "rgba(130, 84, 42, 0.28)";
+    ctx.lineWidth = 1.4;
+    for (let y = 234, row = 0; y < H; y += 34, row++) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+      // 판자 세로 이음새
+      const offset = (row % 2) * 75 + 45;
+      for (let x = offset; x < W; x += 150) {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 34);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      }
+    }
+
+    // 3. 햇살이 비치는 창문 + 나무 커튼봉 + 반투명 흰 커튼
+    // 창밖 풍경
+    const outSky = ctx.createLinearGradient(28, 30, 28, 116);
+    outSky.addColorStop(0, "#b8e4ff");
+    outSky.addColorStop(1, "#eaf7ff");
+    ctx.fillStyle = outSky;
+    ctx.fillRect(28, 30, 92, 86);
+    // 창밖 연두 나무 실루엣
+    ctx.fillStyle = "#b5df9b";
+    ctx.beginPath();
+    ctx.arc(46, 108, 22, Math.PI, Math.PI * 2);
+    ctx.arc(94, 104, 24, Math.PI, Math.PI * 2);
+    ctx.fill();
+    // 창틀
+    ctx.strokeStyle = "#d9c6ad";
+    ctx.lineWidth = 5;
+    this.roundRect(ctx, 26, 28, 96, 90, 4);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(74, 28);
+    ctx.lineTo(74, 118);
+    ctx.moveTo(26, 73);
+    ctx.lineTo(122, 73);
+    ctx.stroke();
+    // 나무 커튼봉
+    ctx.fillStyle = "#a8764a";
+    this.roundRect(ctx, 14, 20, 120, 6, 3);
+    ctx.fill();
+    // 양쪽 반투명 흰 커튼
+    ctx.fillStyle = "rgba(255, 252, 246, 0.88)";
+    ctx.strokeStyle = "#d9c7b0";
+    ctx.lineWidth = 1.5;
+    this.roundRect(ctx, 18, 25, 24, 106, 4);
+    ctx.fill();
+    ctx.stroke();
+    this.roundRect(ctx, 106, 25, 24, 106, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // 창문에서 바닥으로 비스듬히 쏟아지는 따뜻한 햇살 광선
+    ctx.save();
+    const sunBeam = ctx.createLinearGradient(40, 116, 175, 340);
+    sunBeam.addColorStop(0, "rgba(255, 248, 210, 0.34)");
+    sunBeam.addColorStop(1, "rgba(255, 248, 210, 0)");
+    ctx.fillStyle = sunBeam;
+    ctx.beginPath();
+    ctx.moveTo(28, 118);
+    ctx.lineTo(118, 118);
+    ctx.lineTo(220, 360);
+    ctx.lineTo(25, 360);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 4. 벽시계 & 가족 액자 (오른쪽 벽, 참고 이미지 반영)
+    // 벽시계
+    ctx.save();
+    ctx.translate(332, 54);
+    ctx.fillStyle = "#a8784e";
+    ctx.strokeStyle = "#6e4b2e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fffdf8";
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#5a3e28";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-6, -6);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(8, -4);
+    ctx.stroke();
+    ctx.restore();
+
+    // 가족 사진 액자
+    ctx.save();
+    ctx.fillStyle = "#9c6d44";
+    ctx.strokeStyle = "#6e4b2e";
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, 366, 54, 46, 36, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#e8f3f8";
+    ctx.fillRect(371, 59, 36, 26);
+    // 아기자기한 가족 실루엣
+    ctx.fillStyle = "#7a5840";
+    ctx.beginPath();
+    ctx.arc(381, 69, 4.5, 0, Math.PI * 2);
+    ctx.arc(397, 69, 4.5, 0, Math.PI * 2);
+    ctx.arc(389, 73, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#87b5d9";
+    ctx.fillRect(376, 74, 10, 10);
+    ctx.fillStyle = "#f09ea7";
+    ctx.fillRect(392, 74, 10, 10);
+    ctx.fillStyle = "#ffd266";
+    ctx.fillRect(385, 77, 8, 8);
+    ctx.restore();
+
+    // 5. 톱니 모양 파스텔 퍼즐 매트 (참고 이미지 반영!)
+    const matX = 46;
+    const matY = 278;
+    const tileW = 79;
+    const tileH = 70;
+    const tileColors = [
+      ["#f5c4cc", "#b6d9f2", "#f5c4cc", "#bce3c2"],
+      ["#f7e6a8", "#b6d9f2", "#f5c4cc", "#f7e6a8"],
+      ["#f5c4cc", "#bce3c2", "#b6d9f2", "#f7e6a8"]
+    ];
+    ctx.save();
+    // 매트 그림자
+    ctx.fillStyle = "rgba(90, 56, 28, 0.16)";
+    this.roundRect(ctx, matX - 3, matY + 5, tileW * 4 + 6, tileH * 3 + 5, 10);
+    ctx.fill();
+
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 4; c++) {
+        const tx = matX + c * tileW;
+        const ty = matY + r * tileH;
+        ctx.fillStyle = tileColors[r][c];
+        ctx.strokeStyle = "rgba(125, 92, 65, 0.3)";
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(tx, ty, tileW, tileH);
+        ctx.strokeRect(tx, ty, tileW, tileH);
+
+        // 가장자리 퍼즐 톱니 디테일
+        ctx.fillStyle = tileColors[r][c];
+        if (r === 2) {
+          for (let k = 12; k < tileW - 8; k += 18) {
+            ctx.fillRect(tx + k, ty + tileH - 1, 9, 5);
+          }
+        }
+        if (c === 0) {
+          for (let k = 12; k < tileH - 8; k += 18) {
+            ctx.fillRect(tx - 4, ty + k, 5, 9);
+          }
+        }
+        if (c === 3) {
+          for (let k = 12; k < tileH - 8; k += 18) {
+            ctx.fillRect(tx + tileW - 1, ty + k, 5, 9);
+          }
+        }
+      }
+    }
+    ctx.restore();
+
+    // 6. 고급 원목 TV장 + 공유기 + 고리쌓기 + TV
+    // TV장 그림자
+    ctx.fillStyle = "rgba(90, 56, 28, 0.2)";
+    ctx.fillRect(148, 206, 154, 7);
+
+    // 원목 TV장
+    const tvStandGrad = ctx.createLinearGradient(148, 146, 148, 206);
+    tvStandGrad.addColorStop(0, "#d9a975");
+    tvStandGrad.addColorStop(1, "#b8824e");
+    ctx.fillStyle = tvStandGrad;
+    ctx.strokeStyle = "#7a522c";
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, 148, 146, 154, 58, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // 좌우 서랍 & 중앙 게임기 수납칸
+    ctx.fillStyle = "#c48f5a";
+    ctx.strokeRect(156, 154, 42, 42);
+    ctx.strokeRect(252, 154, 42, 42);
+    ctx.fillStyle = "#5a4638";
+    ctx.fillRect(204, 154, 42, 20);
+    // 작은 게임기
+    ctx.fillStyle = "#3a3533";
+    ctx.fillRect(208, 162, 20, 8);
+    ctx.fillStyle = "#7a7572";
+    ctx.fillRect(232, 164, 10, 6);
+    // 서랍 손잡이
+    ctx.fillStyle = "#7a522c";
+    ctx.fillRect(190, 172, 3, 10);
+    ctx.fillRect(257, 172, 3, 10);
+    ctx.fillRect(220, 184, 10, 3);
+
+    // TV장 위 소품: 왼쪽 와이파이 공유기
+    ctx.fillStyle = "#423e3c";
+    this.roundRect(ctx, 156, 137, 26, 9, 3);
+    ctx.fill();
+    ctx.strokeStyle = "#423e3c";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(162, 137);
+    ctx.lineTo(159, 124);
+    ctx.moveTo(176, 137);
+    ctx.lineTo(179, 124);
+    ctx.stroke();
+
+    // TV장 위 소품: 오른쪽 무지개 고리 쌓기 장난감
+    ctx.fillStyle = "#62b578";
+    ctx.fillRect(276, 140, 18, 5);
+    ctx.fillStyle = "#54a0ff";
+    ctx.fillRect(278, 135, 14, 5);
+    ctx.fillStyle = "#ffd24c";
+    ctx.fillRect(280, 130, 10, 5);
+    ctx.fillStyle = "#ff7b6b";
+    ctx.beginPath();
+    ctx.arc(285, 127, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // TV 불빛 반사 (만화 방영 중)
+    if (state.tvTimer > 0) {
+      ctx.save();
+      const beam = ctx.createLinearGradient(225, 136, 225, 290);
+      beam.addColorStop(0, "rgba(255, 245, 180, 0.34)");
+      beam.addColorStop(1, "rgba(255, 245, 180, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(168, 136);
+      ctx.lineTo(282, 136);
+      ctx.lineTo(335, 288);
+      ctx.lineTo(115, 288);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // TV 스탠드 & 본체
+    ctx.fillStyle = "#4a4440";
+    ctx.fillRect(216, 134, 18, 10);
+    this.roundRect(ctx, 202, 141, 46, 5, 2);
+    ctx.fill();
+    ctx.strokeStyle = "#36312e";
+    ctx.lineWidth = 2.5;
+    this.roundRect(ctx, 162, 57, 126, 80, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    if (state.tvTimer > 0) {
+      this.drawTvCartoon(ctx, time);
+      ctx.fillStyle = "#ff7b6b";
+      this.roundRect(ctx, 178, 34, 94, 19, 9);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("몽글삐약 TV", 225, 47);
+    } else {
+      const screenGrad = ctx.createLinearGradient(169, 64, 281, 130);
+      screenGrad.addColorStop(0, "#5c5754");
+      screenGrad.addColorStop(1, "#3f3b39");
+      ctx.fillStyle = screenGrad;
+      this.roundRect(ctx, 169, 64, 112, 66, 4);
+      ctx.fill();
+    }
+
+    // 7. 아이보리 패브릭 소파 + 노랑 쿠션
+    ctx.fillStyle = "rgba(90, 56, 28, 0.18)";
+    ctx.beginPath();
+    ctx.ellipse(76, 238, 56, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const sofaGrad = ctx.createLinearGradient(20, 162, 20, 234);
+    sofaGrad.addColorStop(0, "#fff8ec");
+    sofaGrad.addColorStop(1, "#e8d7be");
+    ctx.fillStyle = sofaGrad;
+    ctx.strokeStyle = "#a68a6d";
+    ctx.lineWidth = 2.2;
+    this.roundRect(ctx, 20, 164, 112, 70, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fffdf7";
+    this.roundRect(ctx, 30, 190, 92, 34, 10);
+    ctx.fill();
+    ctx.stroke();
+    // 노랑 쿠션
+    ctx.save();
+    ctx.translate(49, 184);
+    ctx.rotate(-0.14);
+    ctx.fillStyle = "#f8cf65";
+    ctx.strokeStyle = "#c9962c";
+    ctx.lineWidth = 1.8;
+    this.roundRect(ctx, -14, -12, 28, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 8. 위험 구역 1: 벽 콘센트 + 전선 (위험 시 전기 스파크!)
+    ctx.save();
+    // TV장 연결 전선
+    ctx.strokeStyle = "#b5a698";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(302, 196);
+    ctx.quadraticCurveTo(334, 198, 336, 174);
+    ctx.stroke();
+
+    ctx.fillStyle = outletDanger ? "#fff0b3" : "#faf7f2";
+    ctx.strokeStyle = outletDanger ? "#e84c4c" : "#b8a693";
+    ctx.lineWidth = outletDanger ? 3 : 2;
+    this.roundRect(ctx, 326, 154, 28, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#5c4d42";
+    ctx.beginPath();
+    ctx.arc(335, 168, 2.5, 0, Math.PI * 2);
+    ctx.arc(345, 168, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (outletDanger) {
+      if (Math.sin(time * 36) > -0.3) {
+        ctx.strokeStyle = "#ffd200";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(324, 158);
+        ctx.lineTo(314, 150);
+        ctx.lineTo(320, 146);
+        ctx.lineTo(312, 138);
+        ctx.moveTo(356, 158);
+        ctx.lineTo(366, 150);
+        ctx.lineTo(360, 146);
+        ctx.lineTo(368, 139);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#e84c4c";
+      ctx.font = "900 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("찌릿찌릿!", 340, 145);
+    }
+    ctx.restore();
+
+    // 9. 위험 구역 2: 몬스테라 화분 (참고 이미지 반영, 위험 시 기우뚱!)
+    ctx.save();
+    ctx.translate(403, 228);
+    if (plantDanger) {
+      ctx.rotate(Math.sin(time * 24) * 0.24);
+    }
+    ctx.translate(-403, -228);
+
+    // 줄기
+    ctx.strokeStyle = "#4d8c52";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(403, 190);
+    ctx.quadraticCurveTo(392, 165, 384, 146);
+    ctx.moveTo(403, 190);
+    ctx.quadraticCurveTo(404, 162, 405, 138);
+    ctx.moveTo(403, 190);
+    ctx.quadraticCurveTo(416, 166, 424, 150);
+    ctx.stroke();
+
+    // 몬스테라 잎사귀 3장
+    [
+      { x: 382, y: 146, rx: 14, ry: 18, rot: -0.55 },
+      { x: 406, y: 136, rx: 15, ry: 20, rot: 0.08 },
+      { x: 424, y: 152, rx: 13, ry: 17, rot: 0.62 }
+    ].forEach((lf) => {
+      ctx.save();
+      ctx.translate(lf.x, lf.y);
+      ctx.rotate(lf.rot);
+      ctx.fillStyle = "#62b568";
+      ctx.strokeStyle = "#3b7540";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, lf.rx, lf.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // 잎맥
+      ctx.strokeStyle = "#8cd991";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(0, lf.ry - 4);
+      ctx.lineTo(0, -lf.ry + 4);
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 베이지 도자기 화분
+    ctx.fillStyle = "#e6d8c3";
+    ctx.strokeStyle = plantDanger ? "#e84c4c" : "#8f7a62";
+    ctx.lineWidth = plantDanger ? 2.8 : 2;
+    ctx.beginPath();
+    ctx.moveTo(384, 190);
+    ctx.lineTo(422, 190);
+    ctx.lineTo(416, 230);
+    ctx.lineTo(390, 230);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d4c3aa";
+    this.roundRect(ctx, 381, 185, 44, 8, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 고퀄리티 3D 입체 반투명 장난감 수납함 (참고 이미지 디테일 업그레이드)
+  drawToyBox(ctx, box, highlight, time) {
+    ctx.save();
+    const scale = highlight ? 1.07 + Math.sin(time * 10) * 0.04 : 1;
+    ctx.translate(box.x, box.y);
+    ctx.scale(scale, scale);
+
+    const hw = box.w / 2;
+    const hh = box.h / 2;
+
+    // 바닥 부드러운 그림자
+    ctx.fillStyle = "rgba(90, 56, 28, 0.25)";
+    ctx.beginPath();
+    ctx.ellipse(2, hh + 5, hw + 7, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 드래그 하이라이트 반짝임 오라
+    if (highlight) {
+      ctx.strokeStyle = "#53b89a";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([7, 4]);
+      this.roundRect(ctx, -hw - 10, -hh - 12, box.w + 20, box.h + 22, 20);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 1. 상자 안쪽 뒷벽 (입체감)
+    ctx.fillStyle = "#d9e7ef";
+    ctx.strokeStyle = "#7a634b";
+    ctx.lineWidth = 2.2;
+    this.roundRect(ctx, -hw + 2, -hh - 6, box.w - 4, 20, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. 상자 안에 들어있는 알록달록 3D 레고 블록 & 빼꼼 곰인형 귀
+    // 곰인형 머리 빼꼼
+    ctx.fillStyle = "#d49b6a";
+    ctx.strokeStyle = "#5a3e28";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(24, -hh + 2, 6, 0, Math.PI * 2);
+    ctx.arc(38, -hh + 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(31, -hh + 9, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 내부 블록들 (스터드 포함)
+    const innerBlocks = [
+      { x: -42, y: 4, w: 26, h: 18, c: "#ef6452" },
+      { x: -16, y: 8, w: 28, h: 16, c: "#f7c948" },
+      { x: 14, y: 2, w: 26, h: 20, c: "#54a0ff" },
+      { x: -30, y: -8, w: 24, h: 16, c: "#5bc4a8" },
+      { x: -2, y: -6, w: 22, h: 15, c: "#ff8fab" }
+    ];
+    innerBlocks.forEach((b) => {
+      ctx.fillStyle = b.c;
+      ctx.strokeStyle = "rgba(74, 50, 34, 0.55)";
+      ctx.lineWidth = 1.4;
+      this.roundRect(ctx, b.x, b.y, b.w, b.h, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(b.x + 4, b.y - 3, 6, 3);
+      ctx.fillRect(b.x + b.w - 10, b.y - 3, 6, 3);
+    });
+
+    // 3. 반투명 플라스틱 앞면 본체 (사다리꼴 느낌의 둥근 입체 박스)
+    const bodyGrad = ctx.createLinearGradient(-hw, -hh, hw, hh);
+    bodyGrad.addColorStop(0, "rgba(255, 255, 255, 0.62)");
+    bodyGrad.addColorStop(0.5, "rgba(224, 240, 248, 0.48)");
+    bodyGrad.addColorStop(1, "rgba(195, 220, 234, 0.68)");
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = "#7a634b";
+    ctx.lineWidth = 2.6;
+    this.roundRect(ctx, -hw, -hh + 4, box.w, box.h - 4, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // 사선 유리/플라스틱 광택 하이라이트
+    ctx.save();
+    this.roundRect(ctx, -hw + 2, -hh + 6, box.w - 4, box.h - 8, 12);
+    ctx.clip();
+    ctx.fillStyle = "rgba(255, 255, 255, 0.36)";
+    ctx.beginPath();
+    ctx.moveTo(-hw + 10, -hh);
+    ctx.lineTo(-hw + 32, -hh);
+    ctx.lineTo(-hw + 4, hh + 4);
+    ctx.lineTo(-hw - 12, hh + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(hw - 26, -hh);
+    ctx.lineTo(hw - 14, -hh);
+    ctx.lineTo(hw - 36, hh + 4);
+    ctx.lineTo(hw - 48, hh + 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // 4. 따뜻한 크림/우드 상단 테두리 림 & 양옆 클립 손잡이
+    const rimGrad = ctx.createLinearGradient(0, -hh - 2, 0, -hh + 14);
+    rimGrad.addColorStop(0, "#fff0c2");
+    rimGrad.addColorStop(1, "#e8be6b");
+    ctx.fillStyle = rimGrad;
+    ctx.strokeStyle = "#8a622d";
+    ctx.lineWidth = 2.2;
+    this.roundRect(ctx, -hw - 4, -hh, box.w + 8, 14, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // 양옆 잠금 클립 손잡이
+    ctx.fillStyle = "#f2a65a";
+    ctx.strokeStyle = "#8a5220";
+    ctx.lineWidth = 1.8;
+    this.roundRect(ctx, -hw - 6, -hh + 4, 9, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+    this.roundRect(ctx, hw - 3, -hh + 4, 9, 18, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // 5. 앞면 스티치 라벨 스티커
+    ctx.fillStyle = "#fffcf5";
+    ctx.strokeStyle = "#b88a58";
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, -40, 0, 80, 24, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = highlight ? "#1f7a5f" : "#5a3e28";
+    ctx.font = "900 12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(highlight ? "여기에 쏙!" : "장난감 함", 0, 16);
+
+    ctx.restore();
+  }
+
+  // 주스 쏟음 (스펀지 흡수) + 벽 낙서 (지우개 톡톡 클릭 지우기!)
+  drawMess(ctx, mess, time) {
+    ctx.save();
+    const ratio = Math.max(0.18, mess.hp / mess.maxHp);
+    ctx.translate(mess.x, mess.y);
+
+    if (mess.kind === "spill") {
+      const burstScale = mess.spawnAnim > 0 ? 1 + Math.sin(mess.spawnAnim * Math.PI) * 0.28 : 1;
+      const cleanScale = 0.5 + ratio * 0.5;
+      ctx.save();
+      ctx.scale(burstScale * cleanScale, burstScale * cleanScale);
+
+      ctx.fillStyle = "#f08c18";
+      ctx.strokeStyle = "#b85c00";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(-46, 6);
+      ctx.bezierCurveTo(-54, -10, -24, -22, -4, -18);
+      ctx.bezierCurveTo(18, -26, 48, -14, 50, 4);
+      ctx.bezierCurveTo(54, 22, 22, 28, -2, 24);
+      ctx.bezierCurveTo(-28, 30, -52, 20, -46, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffb833";
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 38, 16, 0.05, 0, Math.PI * 2);
+      ctx.fill();
+
+      const waveLift = Math.sin(time * 6 + mess.id) * 2;
+      ctx.fillStyle = "#ffa524";
+      ctx.strokeStyle = "#c96a00";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-36, 2);
+      ctx.quadraticCurveTo(-50, -18 - waveLift, -30, -24 - waveLift);
+      ctx.quadraticCurveTo(-26, -10, -18, -4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(32, 0);
+      ctx.quadraticCurveTo(50, -16 - waveLift, 38, -26 - waveLift);
+      ctx.quadraticCurveTo(28, -10, 18, -2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 250, 220, 0.78)";
+      ctx.beginPath();
+      ctx.ellipse(-14, -4, 12, 4, -0.15, 0, Math.PI * 2);
+      ctx.ellipse(18, 6, 9, 3, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#ff9f24";
+      [[-54, -8, 4.5], [52, -12, 4], [44, 22, 3.5], [-38, 24, 3.5], [6, -28, 3.5]].forEach(([dx, dy, r]) => {
+        ctx.beginPath();
+        ctx.arc(dx, dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // 엎어진 오렌지 주스 컵 + 빨대
+      ctx.save();
+      ctx.translate(-16, -16);
+      ctx.rotate(-0.65);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+      ctx.strokeStyle = "#7d6452";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-11, -14);
+      ctx.lineTo(11, -14);
+      ctx.lineTo(8, 14);
+      ctx.lineTo(-8, 14);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ff9f24";
+      ctx.beginPath();
+      ctx.moveTo(-9, -4);
+      ctx.lineTo(9, -4);
+      ctx.lineTo(7, 12);
+      ctx.lineTo(-7, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#ff7b1c";
+      ctx.beginPath();
+      ctx.arc(0, 3, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5bc4a8";
+      ctx.beginPath();
+      ctx.ellipse(3, -2, 3, 1.8, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e8f4fa";
+      ctx.beginPath();
+      ctx.ellipse(0, -14, 12, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#ff6b7a";
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(2, -26);
+      ctx.lineTo(11, -29);
+      ctx.stroke();
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(0, -14);
+      ctx.lineTo(2, -26);
+      ctx.lineTo(11, -29);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      ctx.restore();
+
+      // 왕 스펀지 흡수 애니메이션
+      if (mess.spongeAnim > 0) {
+        ctx.save();
+        const squish = Math.sin(mess.spongeAnim * Math.PI);
+        ctx.translate(4, -8 - (1 - squish) * 14);
+        ctx.scale(1 + squish * 0.25, 1 - squish * 0.28);
+        ctx.fillStyle = "#ffe066";
+        ctx.strokeStyle = "#c98b18";
+        ctx.lineWidth = 2.4;
+        this.roundRect(ctx, -24, -14, 48, 26, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff9f24";
+        this.roundRect(ctx, -22, 2, 44, 9, 5);
+        ctx.fill();
+        ctx.fillStyle = "#e6b830";
+        [[-12, -5, 3], [0, -7, 2.5], [12, -4, 3.2], [-4, 0, 2]].forEach(([hx, hy, hr]) => {
+          ctx.beginPath();
+          ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+      } else {
+        const bob = Math.sin(time * 7 + mess.id) * 2.5;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.strokeStyle = "#e67e22";
+        ctx.lineWidth = 1.8;
+        this.roundRect(ctx, -30, -40 + bob, 60, 18, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#c95b00";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("톡톡 흡수!", 0, -28 + bob);
+      }
+    } else {
+      // 벽 크레파스 낙서 + 클릭 유도('톡톡 지우기!') + 지우개 애니메이션
+      ctx.save();
+      ctx.globalAlpha = ratio;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      ctx.strokeStyle = "#ff6b6b";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-28, -12);
+      ctx.lineTo(-18, -22);
+      ctx.lineTo(-10, -4);
+      ctx.lineTo(2, -20);
+      ctx.lineTo(12, -2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#54a0ff";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(14, 6, 11, 0, Math.PI * 1.7);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#f6b93b";
+      ctx.lineWidth = 3;
+      this.drawStar(ctx, -18, 12, 5, 9, 4);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#5bc4a8";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-6, 16);
+      ctx.quadraticCurveTo(6, 4, 24, 16);
+      ctx.stroke();
+      ctx.restore();
+
+      // 지우개 쓱싹 클릭 애니메이션
+      if (mess.spongeAnim > 0) {
+        ctx.save();
+        const rubX = Math.sin(mess.spongeAnim * Math.PI * 2) * 14;
+        ctx.translate(rubX, -2);
+        ctx.rotate(-0.25);
+        // 하얀 지우개 + 분홍 종이 커버
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#7d6452";
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, -20, -11, 40, 22, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff8fab";
+        this.roundRect(ctx, -4, -11, 24, 22, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        const bob = Math.sin(time * 7 + mess.id) * 2.5;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+        ctx.strokeStyle = "#54a0ff";
+        ctx.lineWidth = 1.8;
+        this.roundRect(ctx, -33, -38 + bob, 66, 18, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#2b6cb0";
+        ctx.font = "bold 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("톡톡 지우기!", 0, -26 + bob);
+      }
+    }
+
+    if (mess.hp < mess.maxHp) {
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "rgba(74, 55, 40, 0.72)";
+      this.roundRect(ctx, -26, 28, 52, 7, 3.5);
+      ctx.fill();
+      ctx.fillStyle = "#5bc4a8";
+      this.roundRect(ctx, -26, 28, 52 * (1 - mess.hp / mess.maxHp), 7, 3.5);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  drawToy(ctx, toy, isDragging) {
+    ctx.save();
+    ctx.translate(toy.x, toy.y);
+    if (isDragging) {
+      ctx.scale(1.24, 1.24);
+      ctx.shadowColor = "rgba(0,0,0,0.24)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 6;
+    } else {
+      ctx.fillStyle = "rgba(90, 56, 28, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 16, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (toy.shape === "block") {
+      ctx.fillStyle = toy.color;
+      ctx.strokeStyle = "#5a3e28";
+      ctx.lineWidth = 2;
+      this.roundRect(ctx, -17, -11, 34, 22, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(-12, -16, 9, 5);
+      ctx.strokeRect(-12, -16, 9, 5);
+      ctx.fillRect(3, -16, 9, 5);
+      ctx.strokeRect(3, -16, 9, 5);
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      ctx.fillRect(-14, -8, 28, 5);
+    } else if (toy.shape === "ball") {
+      ctx.fillStyle = toy.color;
+      ctx.strokeStyle = "#5a3e28";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.beginPath();
+      ctx.arc(-5, -5, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#d49b6a";
+      ctx.strokeStyle = "#5a3e28";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(-10, -11, 6, 0, Math.PI * 2);
+      ctx.arc(10, -11, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff2e0";
+      ctx.beginPath();
+      ctx.ellipse(0, 3, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5a3e28";
+      ctx.beginPath();
+      ctx.arc(-5, -3, 1.8, 0, Math.PI * 2);
+      ctx.arc(5, -3, 1.8, 0, Math.PI * 2);
+      ctx.arc(0, 2, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  // 조카 캐릭터 (걷기 뒤뚱뒤뚱 모션 + TV 시청 앉기/흔들기 모션 + 위험 제지 유도 UI)
+  drawNephew(ctx, n, time) {
+    ctx.save();
+    const isSittingTv = n.watchingTv && n.tvArrived;
+    const isWalking = n.isMoving && !isSittingTv;
+
+    const walkSin = Math.sin(n.walkPhase);
+    const bounce = isSittingTv
+      ? Math.sin(time * 5 + n.id) * 1.5
+      : isWalking
+      ? Math.abs(walkSin) * 6.5
+      : Math.sin(time * 3 + n.id) * 1.2;
+
+    const waddleTilt = isSittingTv
+      ? Math.sin(time * 4.5 + n.id) * 0.075
+      : isWalking
+      ? walkSin * 0.095
+      : 0;
+
+    if (n.dangerTimer > 0) {
+      const ringScale = 1 + Math.sin(time * 14) * 0.12;
+      ctx.save();
+      ctx.translate(n.x, n.y + 10);
+      ctx.scale(ringScale, ringScale);
+      ctx.strokeStyle = "#e84c4c";
+      ctx.fillStyle = "rgba(232, 76, 76, 0.16)";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 40, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = "rgba(74, 50, 34, 0.17)";
+    ctx.beginPath();
+    ctx.ellipse(n.x, n.y + 35, isSittingTv ? 26 : 23, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(n.x, n.y - bounce + (isSittingTv ? 6 : 0));
+    ctx.rotate(waddleTilt);
+
+    const outline = "#5a3e28";
+    const skin = "#ffe4c9";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+
+    // 1. 다리 & 신발/양말
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2;
+
+    if (isSittingTv) {
+      [-13, 13].forEach((lx) => {
+        ctx.fillStyle = skin;
+        this.roundRect(ctx, lx - 6, 17, 12, 10, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = n.key === "minjun" ? "#df4b40" : n.key === "dohyun" ? "#f7f7f7" : "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(lx, 26, 7.5, 5.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    } else {
+      [-9, 9].forEach((lx, idx) => {
+        const phase = idx === 0 ? walkSin : -walkSin;
+        const footLift = isWalking ? Math.max(0, phase) * 7.5 : 0;
+        const legAngle = isWalking ? phase * 0.24 : 0;
+
+        ctx.save();
+        ctx.translate(lx, 19);
+        ctx.rotate(legAngle);
+        ctx.fillStyle = skin;
+        this.roundRect(ctx, -5.5, -footLift * 0.4, 11, 12 - footLift * 0.3, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        if (n.key === "minjun" && idx === 0) {
+          ctx.fillStyle = "#e6b482";
+          ctx.fillRect(-4, 2 - footLift * 0.4, 8, 4);
+        }
+
+        if (n.key === "minjun") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(-5, 7 - footLift * 0.6, 10, 4);
+          ctx.fillStyle = "#df4b40";
+          this.roundRect(ctx, -7, 10 - footLift * 0.7, 14, 8, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(-5, 15 - footLift * 0.7, 10, 2.5);
+        } else if (n.key === "dohyun") {
+          ctx.fillStyle = "#f7f7f7";
+          this.roundRect(ctx, -6.5, 9 - footLift * 0.7, 13, 8, 4);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#ffffff";
+          this.roundRect(ctx, -7, 10 - footLift * 0.7, 14, 8, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#5c9e64";
+          ctx.fillRect(-5, 11 - footLift * 0.7, 10, 3);
+        }
+        ctx.restore();
+      });
+    }
+
+    // 2. 팔
+    [-1, 1].forEach((dir) => {
+      ctx.save();
+      ctx.translate(dir * 16, 4);
+      let armRot = dir * 0.28;
+      if (isSittingTv) {
+        armRot = dir * (-1.1 + Math.sin(time * 9 + n.id) * 0.25);
+      } else if (n.dangerTimer > 0) {
+        armRot = dir * (-0.8 + Math.sin(time * 16) * 0.2);
+      } else if (isWalking) {
+        armRot = dir * 0.24 - dir * walkSin * 0.42;
+      }
+      ctx.rotate(armRot);
+
+      ctx.fillStyle = skin;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2;
+      this.roundRect(ctx, -4.5, 0, 9, 17, 4.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = n.key === "minjun" ? "#ffd54f" : n.key === "dohyun" ? "#ffffff" : "#ffe066";
+      this.roundRect(ctx, -5.5, -2, 11, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      if (n.key === "minjun" && dir === 1 && n.mischiefTimer > 0) {
+        ctx.fillStyle = "#f6c453";
+        ctx.fillRect(-4, 13, 10, 8);
+        ctx.strokeRect(-4, 13, 10, 8);
+      } else if (n.key === "sia" && dir === 1) {
+        ctx.strokeStyle = "#8c5a32";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 15);
+        ctx.lineTo(5, 2);
+        ctx.stroke();
+        ctx.fillStyle = "#54a0ff";
+        ctx.beginPath();
+        ctx.arc(6, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (n.key === "dohyun" && dir === -1 && n.isCrying) {
+        ctx.fillStyle = "#e09f5a";
+        ctx.beginPath();
+        ctx.arc(0, 15, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // 3. 몸통 의상
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2;
+
+    if (n.key === "minjun") {
+      ctx.fillStyle = "#ffffff";
+      this.roundRect(ctx, -16, -1, 32, 24, 9);
+      ctx.fill();
+      ctx.fillStyle = "#ffd24c";
+      ctx.fillRect(-15, 2, 30, 4);
+      ctx.fillRect(-15, 9, 30, 4);
+      ctx.stroke();
+
+      ctx.fillStyle = "#5d8ec2";
+      this.roundRect(ctx, -15, 7, 30, 17, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(-11, -1, 5, 10);
+      ctx.strokeRect(-11, -1, 5, 10);
+      ctx.fillRect(6, -1, 5, 10);
+      ctx.strokeRect(6, -1, 5, 10);
+      ctx.fillStyle = "#4b79ab";
+      this.roundRect(ctx, -7, 9, 14, 9, 3);
+      ctx.fill();
+      ctx.fillStyle = "#ef5350";
+      this.drawStar(ctx, 0, 13.5, 5, 4.5, 2);
+      ctx.fill();
+    } else if (n.key === "dohyun") {
+      ctx.fillStyle = "#ffffff";
+      this.roundRect(ctx, -16, -1, 32, 24, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#79a9d6";
+      this.roundRect(ctx, -16, 8, 32, 16, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(-11, 0, 4.5, 9);
+      ctx.fillRect(6.5, 0, 4.5, 9);
+
+      ctx.fillStyle = "#fffdf5";
+      ctx.strokeStyle = "#f2c94c";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 4, 11.5, 0, Math.PI);
+      ctx.lineTo(-11.5, -1);
+      ctx.lineTo(11.5, -1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd24c";
+      ctx.beginPath();
+      ctx.arc(-1, 8, 4.2, 0, Math.PI * 2);
+      ctx.arc(2.5, 5, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff8c24";
+      ctx.fillRect(4.5, 4.5, 3, 2);
+    } else {
+      ctx.fillStyle = "#5c9e64";
+      this.roundRect(ctx, -15, 14, 30, 11, 5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffe066";
+      this.roundRect(ctx, -16, -1, 32, 22, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.strokeStyle = "#c99b2e";
+      ctx.lineWidth = 1.6;
+      this.roundRect(ctx, -8, 10, 16, 8, 3);
+      ctx.stroke();
+
+      ctx.fillStyle = "#ff6b6b";
+      ctx.beginPath();
+      ctx.arc(-9, 6, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#54a0ff";
+      ctx.beginPath();
+      ctx.arc(8, 7, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5bc4a8";
+      ctx.beginPath();
+      ctx.arc(0, 5, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#a29bfe";
+      ctx.beginPath();
+      ctx.arc(9, 15, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. 머리 & 귀
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.1;
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(-22, -14, 5, 0, Math.PI * 2);
+    ctx.arc(22, -14, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, -16, 22.5, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(255, 130, 130, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(-12, -9, 5, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(12, -9, 5, 3, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (n.key === "minjun") {
+      ctx.save();
+      ctx.translate(-12, -9);
+      ctx.rotate(-0.2);
+      ctx.fillStyle = "#e6b482";
+      ctx.strokeStyle = "#9c6b3b";
+      ctx.lineWidth = 1.2;
+      this.roundRect(ctx, -5.5, -2.5, 11, 5, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#f5d3b0";
+      ctx.fillRect(-2, -2, 4, 4);
+      ctx.restore();
+    } else if (n.key === "sia") {
+      ctx.fillStyle = "rgba(91, 196, 168, 0.75)";
+      ctx.beginPath();
+      ctx.ellipse(-13, -7, 3.5, 2.2, 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(84, 160, 255, 0.75)";
+      ctx.beginPath();
+      ctx.ellipse(13, -8, 3.8, 2.5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255, 107, 107, 0.7)";
+      ctx.beginPath();
+      ctx.arc(15, -11, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 5. 표정
+    ctx.strokeStyle = outline;
+    ctx.fillStyle = outline;
+    ctx.lineWidth = 2;
+    const gazeX = isWalking ? n.facing * 1.4 : 0;
+
+    if (n.isCrying) {
+      ctx.beginPath();
+      ctx.moveTo(-12, -21);
+      ctx.lineTo(-5, -18);
+      ctx.moveTo(12, -21);
+      ctx.lineTo(5, -18);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(-11, -15);
+      ctx.lineTo(-5, -13);
+      ctx.lineTo(-11, -11);
+      ctx.moveTo(11, -15);
+      ctx.lineTo(5, -13);
+      ctx.lineTo(11, -11);
+      ctx.stroke();
+
+      ctx.fillStyle = "#81d4fa";
+      const tearY = (time * 30) % 10;
+      ctx.beginPath();
+      ctx.ellipse(-10, -8 + tearY * 0.5, 3.2, 5.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(10, -8 + tearY * 0.5, 3.2, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#9c2f2f";
+      ctx.beginPath();
+      ctx.ellipse(0, -4, 7.5, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff8a80";
+      ctx.beginPath();
+      ctx.ellipse(0, -1, 5, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (n.watchingTv) {
+      [-8, 8].forEach((ex) => {
+        ctx.fillStyle = outline;
+        ctx.beginPath();
+        ctx.arc(ex, -15.5, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff59d";
+        this.drawStar(ctx, ex, -16.5, 4, 2.6, 1);
+        ctx.fill();
+      });
+      ctx.fillStyle = "#ff8a80";
+      ctx.beginPath();
+      ctx.arc(0, -5.5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (n.key === "sia" && n.mischiefTimer > 0) {
+      ctx.fillStyle = outline;
+      ctx.beginPath();
+      ctx.arc(-8, -14, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-9.3, -15.4, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(8, -13, 4.2, Math.PI * 1.1, Math.PI * 1.9);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -7, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+      ctx.fillStyle = "#ff7b89";
+      ctx.beginPath();
+      ctx.ellipse(2, -3, 3.2, 3.8, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      [-8.5, 8.5].forEach((ex) => {
+        ctx.fillStyle = "#4a2c18";
+        ctx.beginPath();
+        ctx.ellipse(ex + gazeX, -14, 4.2, 4.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(ex + gazeX - 1.4, -15.6, 1.7, 0, Math.PI * 2);
+        ctx.arc(ex + gazeX + 1.4, -12.2, 0.9, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      if (n.key === "minjun") {
+        ctx.fillStyle = "#e06c6c";
+        ctx.beginPath();
+        ctx.arc(0, -6, 6, 0, Math.PI);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, -7, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+    }
+
+    // 6. 헤어스타일
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.1;
+    if (n.key === "minjun") {
+      ctx.fillStyle = "#8a5632";
+      ctx.beginPath();
+      ctx.moveTo(-23, -16);
+      ctx.lineTo(-27, -25);
+      ctx.lineTo(-18, -26);
+      ctx.lineTo(-21, -36);
+      ctx.lineTo(-10, -33);
+      ctx.lineTo(-5, -42);
+      ctx.lineTo(3, -34);
+      ctx.lineTo(13, -41);
+      ctx.lineTo(14, -31);
+      ctx.lineTo(25, -33);
+      ctx.lineTo(21, -23);
+      ctx.lineTo(26, -18);
+      ctx.lineTo(21, -15);
+      ctx.quadraticCurveTo(14, -24, 6, -21);
+      ctx.quadraticCurveTo(0, -27, -6, -21);
+      ctx.quadraticCurveTo(-15, -24, -23, -16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else if (n.key === "dohyun") {
+      ctx.fillStyle = "#7c5236";
+      ctx.beginPath();
+      ctx.arc(0, -20, 22.5, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.quadraticCurveTo(16, -23, 9, -20);
+      ctx.quadraticCurveTo(3, -26, -2, -21);
+      ctx.quadraticCurveTo(-10, -25, -16, -20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-2, -41);
+      ctx.quadraticCurveTo(2, -47, 7, -41);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#3f332c";
+      ctx.beginPath();
+      ctx.ellipse(0, -45, 7, 5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ff9f43";
+      this.roundRect(ctx, -5, -41, 10, 4, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#3f332c";
+      ctx.beginPath();
+      ctx.arc(-16, -23, 9, 0, Math.PI * 2);
+      ctx.arc(16, -23, 9, 0, Math.PI * 2);
+      ctx.arc(-10, -32, 10, 0, Math.PI * 2);
+      ctx.arc(10, -32, 10, 0, Math.PI * 2);
+      ctx.arc(0, -34, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -22, 23, Math.PI * 0.96, Math.PI * 2.04);
+      ctx.stroke();
+    }
+
+    ctx.rotate(-waddleTilt);
+
+    if (isSittingTv) {
+      const ny = -50 - ((time * 20 + n.id * 12) % 16);
+      this.drawMusicNote(ctx, 18, ny, "#ff7b6b", 1.1);
+    }
+
+    // 이름표
+    ctx.fillStyle = "rgba(255, 252, 246, 0.92)";
+    ctx.strokeStyle = "rgba(166, 124, 82, 0.55)";
+    ctx.lineWidth = 1.5;
+    this.roundRect(ctx, -20, 38, 40, 16, 7);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#4d3522";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(n.name, 0, 50);
+
+    // 구름형 간식 요구 말풍선 (참고 이미지 반영)
+    if (n.want && !n.watchingTv) {
+      ctx.save();
+      ctx.translate(0, -68);
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = n.isCrying ? "#e84c4c" : "#b89674";
+      ctx.lineWidth = 2.2;
+      this.roundRect(ctx, -24, -22, 48, 38, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      this.drawSnackIcon(ctx, n.want, 0, -4, 0.96);
+
+      const ratio = Math.max(0, n.wantTimer / n.wantMax);
+      ctx.fillStyle = "#ebd8c3";
+      ctx.fillRect(-17, 11, 34, 4);
+      ctx.fillStyle = ratio < 0.35 ? "#e84c4c" : "#5bc4a8";
+      ctx.fillRect(-17, 11, 34 * ratio, 4);
+      ctx.restore();
+    }
+
+    // 위험 행동 제지 유도 버튼 + 손가락 탭 모션
+    if (n.dangerTimer > 0) {
+      ctx.save();
+      const pulse = 1 + Math.sin(time * 16) * 0.08;
+      ctx.translate(0, -76);
+      ctx.scale(pulse, pulse);
+
+      ctx.fillStyle = "#e84c4c";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.8;
+      this.roundRect(ctx, -46, -24, 92, 34, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fff59d";
+      ctx.font = "900 10px sans-serif";
+      ctx.textAlign = "center";
+      const actLabel = n.dangerKind === "outlet" ? "콘센트 위험!" : "화분 미는 중!";
+      ctx.fillText(actLabel, 0, -11);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 12px sans-serif";
+      ctx.fillText("안돼! 터치!", 0, 4);
+
+      const tapY = Math.abs(Math.sin(time * 12)) * 7;
+      ctx.translate(38, 16 + tapY);
+      ctx.fillStyle = "#ffe0c2";
+      ctx.strokeStyle = "#5a3e28";
+      ctx.lineWidth = 1.8;
+      this.roundRect(ctx, -4, -10, 8, 15, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 5, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  drawSnackIcon(ctx, snack, x, y, scale = 1) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.lineWidth = 2;
+
+    if (snack === "milk") {
+      ctx.fillStyle = "#eaf6ff";
+      ctx.strokeStyle = "#5aa8e8";
+      this.roundRect(ctx, -10, -12, 20, 24, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(-7, -2, 14, 11);
+    } else if (snack === "cookie") {
+      ctx.fillStyle = "#f0b26c";
+      ctx.strokeStyle = "#a86428";
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#5e3819";
+      [[-4, -3], [4, -2], [-1, 4], [5, 4]].forEach(([cx, cy]) => {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (snack === "berry") {
+      ctx.fillStyle = "#ff6b7a";
+      ctx.strokeStyle = "#cc3546";
+      ctx.beginPath();
+      ctx.arc(0, 2, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#5bc4a8";
+      ctx.beginPath();
+      ctx.ellipse(0, -9, 8, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  drawRobotVacuum(ctx, bot, time) {
+    ctx.save();
+    ctx.translate(bot.x, bot.y);
+    ctx.fillStyle = "#f5f7fa";
+    ctx.strokeStyle = "#5bc4a8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#5bc4a8";
+    ctx.beginPath();
+    ctx.arc(0, 0, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#a8e6d5";
+    ctx.lineWidth = 2;
+    const ang = time * 12;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26, ang, ang + 1.4);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawParticle(ctx, p) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  drawFloatText(ctx, ft) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+    ctx.font = "900 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 4;
+    ctx.strokeText(ft.text, ft.x, ft.y);
+    ctx.fillStyle = ft.color;
+    ctx.fillText(ft.text, ft.x, ft.y);
+    ctx.restore();
+  }
+}
+
+window.GameRenderer = GameRenderer;
