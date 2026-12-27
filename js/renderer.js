@@ -97,7 +97,7 @@ class GameRenderer {
 
     // 조카들 (Y좌표 정렬로 원근감 유지)
     const sortedNephews = [...state.nephews].sort((a, b) => a.y - b.y);
-    sortedNephews.forEach((n) => this.drawNephew(ctx, n, time, state.equippedCostume));
+    sortedNephews.forEach((n) => this.drawNephew(ctx, n, time, state.equippedCostumes));
 
     // 우리 집 착한 반려견 '콩이' (3단계부터 등장)
     if (state.puppy && state.puppy.active) {
@@ -1892,8 +1892,8 @@ class GameRenderer {
     ctx.restore();
   }
 
-  // 조카 캐릭터 (걷기 모션 + TV 시청 모션 + 코스튬 + 황금 간지럼 보스 + 위험 제지)
-  drawNephew(ctx, n, time, equippedCostume) {
+  // 조카 캐릭터 (걷기 모션 + TV 시청 모션 + 4부위 겹쳐입기 코스튬 + 황금 간지럼 보스 + 위험 제지)
+  drawNephew(ctx, n, time, equippedCostumes) {
     ctx.save();
     const isSittingTv = n.watchingTv && n.tvArrived;
     const isWalking = n.isMoving && !isSittingTv;
@@ -1954,6 +1954,11 @@ class GameRenderer {
     const skin = "#ffe4c9";
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
+
+    // 0. 등/날개 부위 코스튬 (몸통 뒤에 먼저 렌더링)
+    if (equippedCostumes && equippedCostumes.back) {
+      this.drawNephewCostumeSlot(ctx, "back", equippedCostumes.back, time);
+    }
 
     // 1. 다리 & 신발/양말
     ctx.strokeStyle = outline;
@@ -2368,9 +2373,11 @@ class GameRenderer {
       ctx.stroke();
     }
 
-    // 6-2. 장착된 조카 코스튬 렌더링!
-    if (equippedCostume) {
-      this.drawNephewCostume(ctx, equippedCostume);
+    // 6-2. 목/얼굴/머리 부위 코스튬 (부위별 겹쳐 착용 가능!)
+    if (equippedCostumes) {
+      if (equippedCostumes.neck) this.drawNephewCostumeSlot(ctx, "neck", equippedCostumes.neck, time);
+      if (equippedCostumes.face) this.drawNephewCostumeSlot(ctx, "face", equippedCostumes.face, time);
+      if (equippedCostumes.head) this.drawNephewCostumeSlot(ctx, "head", equippedCostumes.head, time);
     }
 
     ctx.rotate(-waddleTilt);
@@ -2478,76 +2485,206 @@ class GameRenderer {
     ctx.restore();
   }
 
-  // 조카 코스튬 (공룡 모자, 토끼 머리띠, 황금 왕관, 별빛 선글라스)
-  drawNephewCostume(ctx, costume) {
+  // 부위별 조카 코스튬 렌더러 (back / neck / face / head)
+  drawNephewCostumeSlot(ctx, slot, costume, time) {
     ctx.save();
     ctx.strokeStyle = "#4a3222";
     ctx.lineWidth = 1.8;
 
-    if (costume === "dino") {
-      ctx.fillStyle = "#5bc47d";
-      ctx.beginPath();
-      ctx.arc(0, -28, 17, Math.PI, Math.PI * 2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#ffd24c";
-      [[-10, -43], [0, -48], [10, -43]].forEach(([sx, sy]) => {
+    if (slot === "back") {
+      if (costume === "angel_wings") {
+        const flap = Math.sin(time * 8) * 0.16;
+        [-1, 1].forEach((dir) => {
+          ctx.save();
+          ctx.translate(dir * 15, 6);
+          ctx.rotate(dir * (0.35 + flap));
+          ctx.fillStyle = "#ffffff";
+          ctx.strokeStyle = "#a8c8e0";
+          ctx.beginPath();
+          ctx.ellipse(dir * 10, -2, 13, 7, dir * -0.25, 0, Math.PI * 2);
+          ctx.ellipse(dir * 7, 5, 9, 5, dir * 0.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+      } else if (costume === "mini_cape") {
+        const wave = Math.sin(time * 10) * 4;
+        ctx.fillStyle = "#54a0ff";
+        ctx.strokeStyle = "#2b5c9e";
         ctx.beginPath();
-        ctx.moveTo(sx - 4, sy + 7);
-        ctx.lineTo(sx, sy);
-        ctx.lineTo(sx + 4, sy + 7);
+        ctx.moveTo(-14, 0);
+        ctx.lineTo(14, 0);
+        ctx.quadraticCurveTo(22 + wave, 14, 19 + wave, 26);
+        ctx.quadraticCurveTo(0, 22, -19 + wave, 26);
+        ctx.quadraticCurveTo(-22 + wave, 14, -14, 0);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-      });
-    } else if (costume === "bunny") {
-      [-9, 9].forEach((bx, idx) => {
-        ctx.save();
-        ctx.translate(bx, -46);
-        ctx.rotate(idx === 0 ? -0.18 : 0.18);
-        ctx.fillStyle = "#ffffff";
+      }
+    } else if (slot === "neck") {
+      if (costume === "bowtie") {
+        ctx.fillStyle = "#ef5350";
         ctx.beginPath();
-        ctx.ellipse(0, 0, 5.5, 13, 0, 0, Math.PI * 2);
+        ctx.moveTo(0, 3);
+        ctx.lineTo(-10, -2);
+        ctx.lineTo(-10, 8);
+        ctx.closePath();
+        ctx.moveTo(0, 3);
+        ctx.lineTo(10, -2);
+        ctx.lineTo(10, 8);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = "#ff9eb5";
+        ctx.fillStyle = "#ffd24c";
         ctx.beginPath();
-        ctx.ellipse(0, 1, 2.8, 8.5, 0, 0, Math.PI * 2);
+        ctx.arc(0, 3, 3.2, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
-      });
-    } else if (costume === "crown") {
-      ctx.fillStyle = "#ffd24c";
-      ctx.beginPath();
-      ctx.moveTo(-13, -36);
-      ctx.lineTo(-15, -50);
-      ctx.lineTo(-5, -43);
-      ctx.lineTo(0, -54);
-      ctx.lineTo(5, -43);
-      ctx.lineTo(15, -50);
-      ctx.lineTo(13, -36);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#ef5350";
-      ctx.beginPath();
-      ctx.arc(0, -42, 3, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (costume === "shades") {
-      ctx.fillStyle = "#2f2a28";
-      ctx.strokeStyle = "#ffd24c";
-      ctx.lineWidth = 2;
-      this.roundRect(ctx, -17, -19, 14, 10, 4);
-      ctx.fill();
-      ctx.stroke();
-      this.roundRect(ctx, 3, -19, 14, 10, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-3, -15);
-      ctx.lineTo(3, -15);
-      ctx.stroke();
+        ctx.stroke();
+      } else if (costume === "scarf") {
+        ctx.fillStyle = "#ffd24c";
+        ctx.strokeStyle = "#b57c16";
+        this.roundRect(ctx, -15, -2, 30, 8, 4);
+        ctx.fill();
+        ctx.stroke();
+        this.roundRect(ctx, 4, 4, 8, 12, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff7b6b";
+        ctx.fillRect(-10, 0, 20, 3);
+      }
+    } else if (slot === "face") {
+      if (costume === "shades") {
+        ctx.fillStyle = "#2f2a28";
+        ctx.strokeStyle = "#ffd24c";
+        ctx.lineWidth = 2;
+        this.roundRect(ctx, -17, -19, 14, 10, 4);
+        ctx.fill();
+        ctx.stroke();
+        this.roundRect(ctx, 3, -19, 14, 10, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-3, -15);
+        ctx.lineTo(3, -15);
+        ctx.stroke();
+      } else if (costume === "glasses") {
+        ctx.fillStyle = "rgba(220, 244, 255, 0.35)";
+        ctx.strokeStyle = "#4a3222";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-9, -14, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(9, -14, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-2.2, -14);
+        ctx.lineTo(2.2, -14);
+        ctx.stroke();
+      } else if (costume === "blush_star") {
+        ctx.fillStyle = "#ffd24c";
+        ctx.strokeStyle = "#d98200";
+        ctx.lineWidth = 1.2;
+        this.drawStar(ctx, -13, -7, 5, 4.5, 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff8fab";
+        ctx.strokeStyle = "#d6456b";
+        this.drawStar(ctx, 13, -7, 5, 4.5, 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else if (slot === "head") {
+      if (costume === "dino") {
+        ctx.fillStyle = "#5bc47d";
+        ctx.beginPath();
+        ctx.arc(0, -28, 17, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffd24c";
+        [[-10, -43], [0, -48], [10, -43]].forEach(([sx, sy]) => {
+          ctx.beginPath();
+          ctx.moveTo(sx - 4, sy + 7);
+          ctx.lineTo(sx, sy);
+          ctx.lineTo(sx + 4, sy + 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
+      } else if (costume === "bunny") {
+        [-9, 9].forEach((bx, idx) => {
+          ctx.save();
+          ctx.translate(bx, -46);
+          ctx.rotate(idx === 0 ? -0.18 : 0.18);
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 5.5, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ff9eb5";
+          ctx.beginPath();
+          ctx.ellipse(0, 1, 2.8, 8.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        });
+      } else if (costume === "crown") {
+        ctx.fillStyle = "#ffd24c";
+        ctx.beginPath();
+        ctx.moveTo(-13, -36);
+        ctx.lineTo(-15, -50);
+        ctx.lineTo(-5, -43);
+        ctx.lineTo(0, -54);
+        ctx.lineTo(5, -43);
+        ctx.lineTo(15, -50);
+        ctx.lineTo(13, -36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ef5350";
+        ctx.beginPath();
+        ctx.arc(0, -42, 3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (costume === "bear_hat") {
+        ctx.fillStyle = "#c48854";
+        ctx.beginPath();
+        ctx.arc(-13, -40, 6.5, 0, Math.PI * 2);
+        ctx.arc(13, -40, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffe6c7";
+        ctx.beginPath();
+        ctx.arc(-13, -40, 3.2, 0, Math.PI * 2);
+        ctx.arc(13, -40, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#c48854";
+        ctx.beginPath();
+        ctx.arc(0, -29, 17, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (costume === "cat_ears") {
+        [-11, 11].forEach((cx, idx) => {
+          const dir = idx === 0 ? -1 : 1;
+          ctx.fillStyle = "#ffa94d";
+          ctx.beginPath();
+          ctx.moveTo(cx - 6, -34);
+          ctx.lineTo(cx + dir * 2, -49);
+          ctx.lineTo(cx + 6, -34);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#ffd0d8";
+          ctx.beginPath();
+          ctx.moveTo(cx - 3, -35);
+          ctx.lineTo(cx + dir * 1, -44);
+          ctx.lineTo(cx + 3, -35);
+          ctx.closePath();
+          ctx.fill();
+        });
+      }
     }
     ctx.restore();
   }
