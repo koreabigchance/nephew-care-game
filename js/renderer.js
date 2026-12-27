@@ -99,6 +99,16 @@ class GameRenderer {
     const sortedNephews = [...state.nephews].sort((a, b) => a.y - b.y);
     sortedNephews.forEach((n) => this.drawNephew(ctx, n, time, state.equippedCostume));
 
+    // 우리 집 착한 반려견 '콩이' (3단계부터 등장)
+    if (state.puppy && state.puppy.active) {
+      this.drawPuppy(ctx, state.puppy, time);
+    }
+
+    // 최강 개구쟁이 보스 '태풍이' (4단계 이상 보스전)
+    if (state.boss && state.boss.active) {
+      this.drawBossTaepung(ctx, state.boss, time);
+    }
+
     // 돌발 이벤트: 조카 형제 싸움 번개 & 화해 유도 UI
     if (state.fight && state.fight.active) {
       this.drawFightOverlay(ctx, state.fight, time);
@@ -128,6 +138,11 @@ class GameRenderer {
     // 돌발 이벤트: 엄빠 영상통화 불시 점검 위젯
     if (state.running && state.videoCall && state.videoCall.active) {
       this.drawVideoCallWidget(ctx, state, time);
+    }
+
+    // 보스 진정 게이지 바 (태풍이 등장 중)
+    if (state.running && state.boss && state.boss.active && !state.boss.defeated) {
+      this.drawBossHpBar(ctx, state.boss, W, time);
     }
 
     // 귀가 15초 전 빨간색 긴급 피버타임 연출
@@ -295,6 +310,450 @@ class GameRenderer {
     ctx.fillStyle = "#ffffff";
     ctx.font = "900 11.5px sans-serif";
     ctx.fillText(`${fight.tapsLeft}번 터치해 화해!`, 0, -41);
+    ctx.restore();
+  }
+
+  // 우리 집 착한 반려견 '콩이' 2D 일러스트 렌더러
+  drawPuppy(ctx, p, time) {
+    ctx.save();
+    const wag = Math.sin(time * (p.needRescue ? 24 : 14)) * 0.45;
+    const bounce = Math.abs(Math.sin(p.walkPhase)) * 4;
+    ctx.translate(p.x, p.y - bounce);
+
+    // 구출 필요 시 빨간/분홍 맥동 링
+    if (p.needRescue) {
+      const rScale = 1 + Math.sin(time * 16) * 0.12;
+      ctx.save();
+      ctx.scale(rScale, rScale);
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.fillStyle = "rgba(255, 77, 109, 0.18)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 2, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 바닥 그림자
+    ctx.fillStyle = "rgba(74, 50, 34, 0.16)";
+    ctx.beginPath();
+    ctx.ellipse(0, 22 + bounce, 22, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    if (p.facing < 0) ctx.scale(-1, 1);
+
+    const outline = "#5a3e28";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2;
+
+    // 살랑살랑 꼬리
+    ctx.save();
+    ctx.translate(-18, 2);
+    ctx.rotate(-0.5 + wag);
+    ctx.fillStyle = "#f2cfa0";
+    this.roundRect(ctx, -4, -12, 8, 14, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    // 네 다리 (아장아장 스윙)
+    const step = Math.sin(p.walkPhase) * 4;
+    [
+      [-11, 12 + step * 0.4],
+      [-4, 13 - step * 0.4],
+      [7, 13 - step * 0.4],
+      [13, 12 + step * 0.4]
+    ].forEach(([lx, ly]) => {
+      ctx.fillStyle = "#fff4e0";
+      this.roundRect(ctx, lx - 3.5, ly - 2, 7, 11, 3.5);
+      ctx.fill();
+      ctx.stroke();
+    });
+
+    // 통통한 몸통
+    ctx.fillStyle = "#fff4e0";
+    ctx.beginPath();
+    ctx.ellipse(0, 6, 20, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 빨간 스카프 목걸이
+    ctx.fillStyle = "#ef5350";
+    ctx.beginPath();
+    ctx.moveTo(8, -3);
+    ctx.lineTo(18, 2);
+    ctx.lineTo(11, 12);
+    ctx.lineTo(4, 5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 머리
+    ctx.fillStyle = "#fff6e6";
+    ctx.beginPath();
+    ctx.arc(15, -7, 14.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 접힌 연갈색 강아지 귀
+    ctx.fillStyle = "#d9a773";
+    ctx.beginPath();
+    ctx.ellipse(6, -12, 6, 10, 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(23, -12, 5.5, 9, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 초롱초롱 눈 + 까만 코 + 볼터치
+    ctx.fillStyle = "#3a2518";
+    ctx.beginPath();
+    ctx.arc(11, -8, 2.3, 0, Math.PI * 2);
+    ctx.arc(21, -8, 2.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(10.3, -9, 0.9, 0, Math.PI * 2);
+    ctx.arc(20.3, -9, 0.9, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#3a2518";
+    ctx.beginPath();
+    ctx.ellipse(16.5, -4, 3, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(255, 130, 140, 0.45)";
+    ctx.beginPath();
+    ctx.arc(8, -4, 2.6, 0, Math.PI * 2);
+    ctx.arc(24, -4, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 입에 문 장난감 블록!
+    if (p.carryingToy) {
+      ctx.fillStyle = p.carryingToy.color || "#ffd24c";
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.6;
+      this.roundRect(ctx, 18, -2, 14, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 이름표
+    ctx.fillStyle = "rgba(255, 250, 238, 0.92)";
+    ctx.strokeStyle = "#d9a773";
+    ctx.lineWidth = 1.4;
+    this.roundRect(ctx, -18, 24, 36, 14, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#6e461f";
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("콩이", 0, 35);
+
+    // 구출 경고 버튼!
+    if (p.needRescue) {
+      const pulse = 1 + Math.sin(time * 16) * 0.08;
+      ctx.save();
+      ctx.translate(0, -48);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = "#ff4d6d";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.5;
+      this.roundRect(ctx, -46, -18, 92, 28, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff59d";
+      ctx.font = "900 9.5px sans-serif";
+      ctx.fillText("꼬리 잡혔어요!", 0, -6);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 11px sans-serif";
+      ctx.fillText("콩이 구출! 터치!", 0, 7);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // 최강 개구쟁이 보스 '사촌 대장 태풍이' 2D 일러스트 렌더러
+  drawBossTaepung(ctx, b, time) {
+    ctx.save();
+    const walkSin = Math.sin(b.walkPhase);
+    const bounce = b.defeated ? 0 : Math.abs(walkSin) * 7;
+    const tilt = b.defeated ? 0 : walkSin * 0.09;
+    const hitShake = b.hitFlash > 0 ? Math.sin(time * 60) * 5 : 0;
+
+    ctx.translate(b.x + hitShake, b.y - bounce);
+
+    // 바닥 그림자
+    ctx.fillStyle = "rgba(74, 50, 34, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(0, 44 + bounce, 30, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 보스 오라 (진정 전)
+    if (!b.defeated) {
+      const aura = 1 + Math.sin(time * 10) * 0.08;
+      ctx.save();
+      ctx.scale(aura, aura);
+      ctx.strokeStyle = b.stunTimer > 0 ? "#5bc4a8" : "#ff6b35";
+      ctx.fillStyle = b.stunTimer > 0 ? "rgba(91,196,168,0.14)" : "rgba(255,107,53,0.14)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 8, 48, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.rotate(tilt);
+    const outline = "#452c1b";
+    const skin = "#ffdfc0";
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = outline;
+    ctx.lineWidth = 2.4;
+
+    // 1. 펄럭이는 개구쟁이 빨간 보자기 망토!
+    const capeWave = Math.sin(time * 14) * 7;
+    ctx.fillStyle = "#e63946";
+    ctx.beginPath();
+    ctx.moveTo(-18, -4);
+    ctx.lineTo(18, -4);
+    ctx.quadraticCurveTo(32 + capeWave, 16, 28 + capeWave, 34);
+    ctx.quadraticCurveTo(0, 28, -28 + capeWave, 34);
+    ctx.quadraticCurveTo(-32 + capeWave, 16, -18, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 2. 다리 & 파란 운동화
+    [-11, 11].forEach((lx, idx) => {
+      const lift = b.defeated ? 0 : Math.max(0, idx === 0 ? walkSin : -walkSin) * 8;
+      ctx.fillStyle = skin;
+      this.roundRect(ctx, lx - 6, 24 - lift * 0.3, 12, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#2b7de9";
+      this.roundRect(ctx, lx - 8, 35 - lift * 0.6, 16, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(lx - 6, 41 - lift * 0.6, 12, 2.5);
+    });
+
+    // 3. 팔 (장난스럽게 양팔 번쩍!)
+    [-1, 1].forEach((dir) => {
+      ctx.save();
+      ctx.translate(dir * 20, 2);
+      const rot = b.defeated ? dir * 0.3 : dir * (-0.55 + Math.sin(time * 12) * 0.3);
+      ctx.rotate(rot);
+      ctx.fillStyle = skin;
+      this.roundRect(ctx, -5, 0, 10, 20, 5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#2b3a67";
+      this.roundRect(ctx, -6, -2, 12, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // 4. 네이비 번개 티셔츠 + 반바지
+    ctx.fillStyle = "#4d648d";
+    this.roundRect(ctx, -18, 17, 36, 13, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#2b3a67";
+    this.roundRect(ctx, -20, -4, 40, 25, 9);
+    ctx.fill();
+    ctx.stroke();
+
+    // 티셔츠 중앙 노란 번개 마크
+    ctx.fillStyle = "#ffd200";
+    ctx.beginPath();
+    ctx.moveTo(2, -1);
+    ctx.lineTo(-6, 9);
+    ctx.lineTo(1, 9);
+    ctx.lineTo(-3, 18);
+    ctx.lineTo(7, 7);
+    ctx.lineTo(0, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5. 얼굴 (개구쟁이 초딩 표정!)
+    ctx.fillStyle = skin;
+    ctx.beginPath();
+    ctx.arc(-25, -18, 5.5, 0, Math.PI * 2);
+    ctx.arc(25, -18, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, -20, 25, 23, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 코 위 개구쟁이 반창고!
+    ctx.fillStyle = "#e6b482";
+    ctx.strokeStyle = "#8c5c30";
+    ctx.lineWidth = 1.3;
+    this.roundRect(ctx, -7, -15, 14, 5, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 표정 (피격 시 깜짝 / 항복 시 머쓱 / 기본 장난기 200% 씨익 + 송곳니!)
+    ctx.strokeStyle = outline;
+    ctx.fillStyle = outline;
+    ctx.lineWidth = 2.2;
+    if (b.hitFlash > 0) {
+      // 뿅망치 맞고 찡긋!
+      ctx.beginPath();
+      ctx.moveTo(-13, -23);
+      ctx.lineTo(-6, -20);
+      ctx.lineTo(-13, -17);
+      ctx.moveTo(13, -23);
+      ctx.lineTo(6, -20);
+      ctx.lineTo(13, -17);
+      ctx.stroke();
+      ctx.fillStyle = "#e84c4c";
+      ctx.beginPath();
+      ctx.arc(0, -7, 5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.defeated) {
+      // 항복 머쓱 표정
+      ctx.beginPath();
+      ctx.arc(-9, -20, 3, 0, Math.PI * 2);
+      ctx.arc(9, -20, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -8, 5, 0.2 * Math.PI, 0.8 * Math.PI);
+      ctx.stroke();
+    } else {
+      // 굵은 장난꾸러기 눈썹
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-15, -28);
+      ctx.lineTo(-5, -25);
+      ctx.moveTo(15, -28);
+      ctx.lineTo(5, -25);
+      ctx.stroke();
+      // 반짝이는 장난 눈
+      ctx.fillStyle = "#3a2214";
+      ctx.beginPath();
+      ctx.arc(-9.5, -20, 4.2, 0, Math.PI * 2);
+      ctx.arc(9.5, -20, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-11, -21.5, 1.7, 0, Math.PI * 2);
+      ctx.arc(8, -21.5, 1.7, 0, Math.PI * 2);
+      ctx.fill();
+      // 씨익 웃는 입 + 송곳니 톡!
+      ctx.fillStyle = "#d94e4e";
+      ctx.beginPath();
+      ctx.arc(0, -9, 9, 0, Math.PI);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.moveTo(3, -9);
+      ctx.lineTo(6, -4);
+      ctx.lineTo(8, -9);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 6. 거꾸로 쓴 빨간 야구모자 + 삐죽 뻗친 앞머리!
+    ctx.fillStyle = "#3b281c";
+    ctx.beginPath();
+    ctx.moveTo(-22, -26);
+    ctx.lineTo(-14, -36);
+    ctx.lineTo(-6, -26);
+    ctx.lineTo(2, -37);
+    ctx.lineTo(10, -26);
+    ctx.lineTo(19, -34);
+    ctx.lineTo(23, -25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // 거꾸로 쓴 모자 챙 (뒤로 삐죽)
+    ctx.fillStyle = "#c92a2a";
+    this.roundRect(ctx, 14, -38, 19, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+    // 모자 본체
+    ctx.fillStyle = "#e63946";
+    ctx.beginPath();
+    ctx.arc(0, -32, 23, Math.PI, Math.PI * 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // 모자 앞 노란 별 패치
+    ctx.fillStyle = "#ffd200";
+    this.drawStar(ctx, -4, -42, 5, 6, 2.6);
+    ctx.fill();
+
+    ctx.rotate(-tilt);
+
+    // 이름표
+    ctx.fillStyle = "#e63946";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.8;
+    this.roundRect(ctx, -34, 46, 68, 17, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(b.defeated ? "태풍이 (항복)" : "보스 태풍이", 0, 58);
+
+    // 보스 터치 유도 뱃지
+    if (!b.defeated) {
+      const bob = Math.sin(time * 12) * 3;
+      ctx.fillStyle = b.stunTimer > 0 ? "#218c74" : "#ff6b35";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.2;
+      this.roundRect(ctx, -50, -82 + bob, 100, 24, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 11px sans-serif";
+      ctx.fillText(b.stunTimer > 0 ? "찬스! 2배 연타!" : "연타해 진정시켜!", 0, -66 + bob);
+    }
+
+    ctx.restore();
+  }
+
+  // 상단 보스 진정 게이지 바
+  drawBossHpBar(ctx, boss, W, time) {
+    ctx.save();
+    const y = 46;
+    ctx.fillStyle = "rgba(58, 34, 20, 0.88)";
+    ctx.strokeStyle = "#ffd24c";
+    ctx.lineWidth = 2.2;
+    this.roundRect(ctx, W / 2 - 125, y, 250, 32, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff3b0";
+    ctx.font = "900 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`개구쟁이 보스 [태풍이] 진정 (${boss.hp}/${boss.maxHp})`, W / 2, y + 13);
+
+    const ratio = Math.max(0, boss.hp / boss.maxHp);
+    ctx.fillStyle = "#5c3b28";
+    this.roundRect(ctx, W / 2 - 110, y + 18, 220, 8, 4);
+    ctx.fill();
+    ctx.fillStyle = boss.stunTimer > 0 ? "#53b89a" : "#ff6b35";
+    this.roundRect(ctx, W / 2 - 110, y + 18, 220 * ratio, 8, 4);
+    ctx.fill();
     ctx.restore();
   }
 
