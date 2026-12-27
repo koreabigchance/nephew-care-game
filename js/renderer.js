@@ -5,6 +5,10 @@ class GameRenderer {
     this.ctx = canvas.getContext("2d");
     this.logicalW = 450;
     this.logicalH = 620;
+    this.araImg = new Image();
+    this.araImg.src = "assets/images/ara_sprite.png";
+    this.araCaughtImg = new Image();
+    this.araCaughtImg.src = "assets/images/ara_caught.png";
     this.setupHiDPI();
   }
 
@@ -132,8 +136,8 @@ class GameRenderer {
       this.drawScreenPaints(ctx, state.screenPaints, time);
     }
 
-    // 중간 보스 '아라' 전면 깜짝 출현 연출
-    if (state.ara && state.ara.active) {
+    // 중간 보스 '아라' 전면 깜짝 출현 및 잡혔다 컷인 연출
+    if (state.ara && (state.ara.active || state.ara.caughtTimer > 0)) {
       this.drawAraMidBoss(ctx, state.ara, W, time);
     }
 
@@ -871,197 +875,117 @@ class GameRenderer {
     });
   }
 
-  // 12단계+ 중간 보스 '낙서 대장 아라' 전면 출현 일러스트 (첨부 컨셉 시트 반영)
+  // 12단계+ 중간 보스 '낙서 대장 아라' 고해상도 스프라이트 + 탄성 모션그래픽
   drawAraMidBoss(ctx, ara, W, time) {
     ctx.save();
 
-    // 1. 상단 노랑/검정 경고 테이프 배너
+    // '잡혔다!' 클릭 퇴치 컷인 애니메이션
+    if (!ara.active && ara.caughtTimer > 0) {
+      const progress = 1 - ara.caughtTimer / 0.85;
+      const popScale = progress < 0.25 ? 0.6 + (progress / 0.25) * 0.52 : 1.12 - (progress - 0.25) * 0.2;
+      const wobble = Math.sin(time * 38) * 0.08;
+      ctx.globalAlpha = Math.min(1, ara.caughtTimer * 2.5);
+      ctx.translate(Math.max(90, Math.min(W - 90, ara.x)), ara.y - 16);
+      ctx.rotate(wobble);
+      ctx.scale(popScale, popScale);
+      if (this.araCaughtImg && this.araCaughtImg.complete && this.araCaughtImg.naturalWidth > 0) {
+        ctx.drawImage(this.araCaughtImg, -88, -64, 176, 126);
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 1. 흘러가는 노랑/검정 경고 테이프 모션 배너
     ctx.fillStyle = "#ffd200";
-    ctx.fillRect(0, 80, W, 28);
+    ctx.fillRect(0, 78, W, 28);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 78, W, 28);
+    ctx.clip();
     ctx.fillStyle = "#2c2623";
-    for (let sx = -20; sx < W + 20; sx += 26) {
+    const stripeShift = (time * 70) % 26;
+    for (let sx = -40 + stripeShift; sx < W + 40; sx += 26) {
       ctx.beginPath();
-      ctx.moveTo(sx, 80);
-      ctx.lineTo(sx + 12, 80);
-      ctx.lineTo(sx + 2, 108);
-      ctx.lineTo(sx - 10, 108);
+      ctx.moveTo(sx, 78);
+      ctx.lineTo(sx + 12, 78);
+      ctx.lineTo(sx + 2, 106);
+      ctx.lineTo(sx - 10, 106);
       ctx.closePath();
       ctx.fill();
     }
+    ctx.restore();
+
+    const bannerPulse = 1 + Math.sin(time * 14) * 0.03;
+    ctx.save();
+    ctx.translate(W / 2, 92);
+    ctx.scale(bannerPulse, bannerPulse);
     ctx.fillStyle = "#2c2623";
     ctx.strokeStyle = "#ffd200";
-    ctx.lineWidth = 2.5;
-    this.roundRect(ctx, W / 2 - 126, 76, 252, 36, 12);
+    ctx.lineWidth = 2.6;
+    this.roundRect(ctx, -128, -18, 256, 36, 12);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#fff3b0";
     ctx.font = "900 13px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("중간 보스 [아라] 출현! 낙서 테러!", W / 2, 99);
+    ctx.fillText("중간 보스 [아라] 출현! 낙서 테러!", 0, 5);
+    ctx.restore();
 
-    // 2. 화면 앞쪽으로 튀어나온 아라 캐릭터
-    const bounce = Math.abs(Math.sin(time * 12)) * 10;
-    ctx.translate(ara.x, ara.y - bounce);
-    const outline = "#452c1b";
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-
-    // 양갈래 땋은 머리 (좌/우 삐죽)
-    ctx.fillStyle = "#4a3326";
-    [-1, 1].forEach((dir) => {
-      ctx.save();
-      ctx.translate(dir * 29, -12);
-      ctx.rotate(dir * (0.35 + Math.sin(time * 14) * 0.12));
+    // 2. 무지개 페인트 스피드라인 잔상
+    const jump = Math.abs(Math.sin(time * 9.5));
+    const drawY = ara.y - jump * 26;
+    const trailColors = ["rgba(255,107,157,0.45)", "rgba(255,217,61,0.45)", "rgba(78,205,196,0.45)"];
+    trailColors.forEach((c, i) => {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = 8;
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.ellipse(dir * 10, 4, 15, 9, dir * 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(ara.x - 30, drawY - 18 + i * 18);
+      ctx.lineTo(ara.x - 110 - i * 16, drawY - 12 + i * 18 + Math.sin(time * 12 + i) * 6);
       ctx.stroke();
-      // 빨간 머리끈
-      ctx.fillStyle = "#ef5350";
-      ctx.fillRect(dir * -2 - 3, -5, 6, 10);
-      ctx.fillStyle = "#4a3326";
-      ctx.restore();
     });
 
-    // 노랑/흰 줄무늬 티셔츠 + 페인트 튄 청 멜빵바지
-    ctx.fillStyle = "#ffffff";
-    this.roundRect(ctx, -22, 0, 44, 34, 10);
-    ctx.fill();
-    ctx.fillStyle = "#ffd24c";
-    ctx.fillRect(-20, 4, 40, 5);
-    ctx.fillRect(-20, 14, 40, 5);
-    ctx.stroke();
+    // 3. 고해상도 아라 스프라이트 + 탄성 스쿼시/스트레치 & 롤러 스윙 모션그래픽!
+    const stretch = (jump - 0.5) * 0.14;
+    const scaleX = 1 - stretch;
+    const scaleY = 1 + stretch;
+    const swingRot = Math.sin(time * 10) * 0.11;
 
-    ctx.fillStyle = "#5d8ec2";
-    this.roundRect(ctx, -21, 10, 42, 26, 8);
-    ctx.fill();
-    ctx.stroke();
-    // 멜빵 끈
-    ctx.fillRect(-15, 0, 6, 12);
-    ctx.strokeRect(-15, 0, 6, 12);
-    ctx.fillRect(9, 0, 6, 12);
-    ctx.strokeRect(9, 0, 6, 12);
-    // 멜빵바지 페인트 얼룩
-    ctx.fillStyle = "#ff6b9d";
-    ctx.beginPath();
-    ctx.arc(-8, 22, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffd93d";
-    ctx.beginPath();
-    ctx.arc(9, 24, 4.5, 0, Math.PI * 2);
-    ctx.fill();
+    // 잔상(고스트) 모션
+    if (this.araImg && this.araImg.complete && this.araImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.22;
+      ctx.translate(ara.x - 24, drawY + 4);
+      ctx.rotate(swingRot - 0.08);
+      ctx.drawImage(this.araImg, -88, -94, 176, 185);
+      ctx.restore();
 
-    // 거대 무지개 페인트 롤러 (오른손에 들고 쓱쓱!)
+      // 메인 아라 본체
+      ctx.save();
+      ctx.translate(ara.x, drawY);
+      ctx.rotate(swingRot);
+      ctx.scale(scaleX, scaleY);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 8;
+      ctx.drawImage(this.araImg, -90, -96, 180, 190);
+      ctx.restore();
+    }
+
+    // 통통 튀는 말풍선
     ctx.save();
-    ctx.translate(28, 6);
-    ctx.rotate(-0.45 + Math.sin(time * 14) * 0.2);
-    ctx.strokeStyle = "#8a5e32";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(0, 16);
-    ctx.lineTo(18, -32);
-    ctx.stroke();
-    // 롤러 헤드 (분홍/노랑/하늘)
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 2;
-    ctx.fillStyle = "#ff6b9d";
-    this.roundRect(ctx, 8, -50, 12, 26, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ffd93d";
-    this.roundRect(ctx, 18, -50, 12, 26, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#4ecdc4";
-    this.roundRect(ctx, 28, -50, 12, 26, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-
-    // 왼손 스프레이 캔
-    ctx.save();
-    ctx.translate(-34, 8);
-    ctx.rotate(-0.3);
-    ctx.fillStyle = "#ffd93d";
-    this.roundRect(ctx, -7, -12, 14, 24, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ff6b9d";
-    ctx.fillRect(-6, -4, 12, 8);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(-3, -16, 6, 4);
-    ctx.restore();
-
-    // 얼굴
-    ctx.fillStyle = "#ffe0c2";
-    ctx.beginPath();
-    ctx.ellipse(0, -22, 27, 25, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 코 반창고 + 양 볼 물감 자국
-    ctx.fillStyle = "#e6b482";
-    this.roundRect(ctx, -7, -18, 14, 5, 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(84, 160, 255, 0.7)";
-    ctx.beginPath();
-    ctx.arc(-16, -13, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255, 107, 157, 0.7)";
-    ctx.beginPath();
-    ctx.arc(16, -14, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 당당한 장난꾸러기 눈 + 크게 웃는 입
-    ctx.fillStyle = "#3a2214";
-    ctx.beginPath();
-    ctx.arc(-10, -22, 4.5, 0, Math.PI * 2);
-    ctx.arc(10, -22, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.arc(-11.5, -23.5, 1.8, 0, Math.PI * 2);
-    ctx.arc(8.5, -23.5, 1.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#e05a6d";
-    ctx.beginPath();
-    ctx.arc(0, -10, 9.5, 0, Math.PI);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 거꾸로 쓴 빨강/파랑 야구모자
-    ctx.fillStyle = "#4d88b8";
-    this.roundRect(ctx, -34, -36, 18, 8, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#ef5350";
-    ctx.beginPath();
-    ctx.arc(0, -34, 25, Math.PI, Math.PI * 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#4d88b8";
-    ctx.beginPath();
-    ctx.arc(0, -34, 25, Math.PI, Math.PI * 1.38);
-    ctx.lineTo(0, -34);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 말풍선
+    ctx.translate(ara.x - 12, drawY - 102);
     ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = "#d63384";
-    ctx.lineWidth = 2.2;
-    this.roundRect(ctx, -56, -84, 112, 24, 10);
+    ctx.lineWidth = 2.4;
+    this.roundRect(ctx, -64, -15, 128, 26, 11);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = "#d63384";
     ctx.font = "900 11px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("메롱! 낙서 폭격!", 0, -68);
+    ctx.fillText("메롱! 클릭해 막아봐!", 0, 2);
+    ctx.restore();
 
     ctx.restore();
   }
