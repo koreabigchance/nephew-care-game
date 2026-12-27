@@ -213,23 +213,33 @@
     head: "머리",
     face: "얼굴",
     neck: "목/리본",
-    back: "등/날개"
+    back: "등/날개",
+    outfit: "한벌옷",
+    shoes: "신발"
   };
 
-  // 입문(500~1,300) -> 중급(1,600~3,000) -> 프리미엄(4,200~6,800) 등급별 차등 가격 책정
+  // 입문(500~1,400) -> 중급(1,600~4,500) -> 프리미엄(5,500~6,800) -> 최고급 한벌옷(10,000)
   const COSTUME_DEFS = [
     { id: "blush_star", slot: "face", name: "반짝이 볼 스티커", desc: "[얼굴] 양 볼에 붙이는 별 스티커", cost: 500 },
     { id: "bowtie", slot: "neck", name: "빨간 나비넥타이", desc: "[목/리본] 턱 아래 앙증맞은 나비넥타이", cost: 800 },
     { id: "glasses", slot: "face", name: "동글이 뿔테 안경", desc: "[얼굴] 똑똑해 보이는 동그란 안경", cost: 1100 },
     { id: "scarf", slot: "neck", name: "몽글 노란 스카프", desc: "[목/리본] 따뜻하고 귀여운 목도리", cost: 1300 },
+    { id: "rain_boots", slot: "shoes", name: "노랑 오리 장화", desc: "[신발] 첨벙첨벙 귀여운 노란 오리 장화", cost: 1400 },
     { id: "dino", slot: "head", name: "초록 공룡 모자", desc: "[머리] 귀여운 공룡 뿔 모자 착용", cost: 1600 },
     { id: "bunny", slot: "head", name: "분홍 토끼 머리띠", desc: "[머리] 쫑긋 솟은 토끼 귀 머리띠", cost: 1800 },
     { id: "shades", slot: "face", name: "별빛 선글라스", desc: "[얼굴] 장난꾸러기 힙합 선글라스", cost: 2200 },
     { id: "bear_hat", slot: "head", name: "아기 곰돌이 비니", desc: "[머리] 포근한 갈색 곰돌이 귀 모자", cost: 2600 },
+    { id: "bunny_slippers", slot: "shoes", name: "분홍 토끼 실내화", desc: "[신발] 토끼 귀가 쫑긋 달린 폭신한 실내화", cost: 2600 },
     { id: "cat_ears", slot: "head", name: "치즈 고양이 귀", desc: "[머리] 쫑긋 주황 고양이 귀 머리띠", cost: 3000 },
     { id: "mini_cape", slot: "back", name: "슈퍼 히어로 망토", desc: "[등/날개] 펄럭이는 하늘색 미니 망토", cost: 4200 },
+    { id: "led_sneakers", slot: "shoes", name: "반짝이 LED 운동화", desc: "[신발] 걸을 때마다 무지개 빛이 번쩍이는 운동화", cost: 4500 },
     { id: "crown", slot: "head", name: "황금 미니 왕관", desc: "[머리] 반짝이는 꼬마 대장 왕관", cost: 5500 },
-    { id: "angel_wings", slot: "back", name: "하얀 천사 날개", desc: "[등/날개] 팔랑팔랑 움직이는 천사 날개", cost: 6800 }
+    { id: "rocket_boots", slot: "shoes", name: "로켓 부스터 부츠", desc: "[신발] 뒤축에서 불꽃이 튀는 미래형 로켓 부츠", cost: 6200 },
+    { id: "angel_wings", slot: "back", name: "하얀 천사 날개", desc: "[등/날개] 팔랑팔랑 움직이는 천사 날개", cost: 6800 },
+    { id: "dino_suit", slot: "outfit", name: "티라노 공룡 한벌옷", desc: "[한벌옷] 초록 공룡 후드와 살랑이는 꼬리 풀세트", cost: 10000 },
+    { id: "astronaut_suit", slot: "outfit", name: "우주비행사 한벌옷", desc: "[한벌옷] 하얀 우주복과 반짝이는 우주 헬멧 풀세트", cost: 10000 },
+    { id: "shark_suit", slot: "outfit", name: "아기 상어 한벌옷", desc: "[한벌옷] 하늘색 상어 지느러미와 이빨 후드 풀세트", cost: 10000 },
+    { id: "bee_suit", slot: "outfit", name: "꿀벌 요정 한벌옷", desc: "[한벌옷] 노랑 줄무늬 꿀벌옷과 더듬이/날개 풀세트", cost: 10000 }
   ];
 
   const CODEX_DEFS = [
@@ -343,7 +353,7 @@
       upgrades: { mop: 0, magnet: 0, tv: 0 },
       extraSkills: { tv: 0, bot: 0 },
       costumes: [],
-      equippedCostumes: { head: null, face: null, neck: null, back: null },
+      equippedCostumes: { head: null, face: null, neck: null, back: null, outfit: null, shoes: null },
       stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0, aras: 0, blackouts: 0, jiwoo: 0 },
       claimedCodex: []
     };
