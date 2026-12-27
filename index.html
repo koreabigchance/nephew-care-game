@@ -212,7 +212,7 @@
           </div>
 
           <div class="title-footer-btns">
-            <button id="btn-open-shop-title" class="secondary-btn compact-btn" type="button">도구 업그레이드</button>
+            <button id="btn-open-shop-title" class="secondary-btn compact-btn" type="button">상점 / 코스튬 / 도감</button>
             <button id="btn-open-settings-title" class="secondary-btn compact-btn" type="button">설정</button>
           </div>
         </div>
@@ -231,17 +231,22 @@
           <div class="btn-group">
             <button id="btn-next" class="primary-btn" type="button">다음 단계 도전</button>
             <button id="btn-retry" class="secondary-btn" type="button">다시 도전하기</button>
-            <button id="btn-open-shop-result" class="secondary-btn" type="button">도구 업그레이드</button>
+            <button id="btn-open-shop-result" class="secondary-btn" type="button">상점 / 코스튬 / 도감</button>
             <button id="btn-change-char" class="secondary-btn" type="button">보호자 변경하기</button>
           </div>
         </div>
       </section>
 
-      <!-- 업그레이드 상점 오버레이 -->
+      <!-- 상점 / 코스튬 / 말썽 도감 오버레이 -->
       <section id="overlay-shop" class="overlay hidden">
-        <div class="modal-card">
-          <h2>돌봄 도구 업그레이드</h2>
-          <p class="subtitle">보유 수고비: <strong id="shop-coins">0원</strong></p>
+        <div class="modal-card shop-modal-card">
+          <h2>상점 및 육아 도감</h2>
+          <p class="subtitle compact-sub">보유 수고비: <strong id="shop-coins">0원</strong></p>
+          <div class="shop-tabs">
+            <button class="shop-tab active" data-tab="upgrades" type="button">도구 강화</button>
+            <button class="shop-tab" data-tab="costumes" type="button">조카 코스튬</button>
+            <button class="shop-tab" data-tab="codex" type="button">말썽 도감</button>
+          </div>
           <div class="shop-list" id="shop-list"></div>
           <button id="btn-close-shop" class="primary-btn" type="button">닫기</button>
         </div>
