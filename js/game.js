@@ -176,7 +176,7 @@
       cleanBonus: 1.32,
       toyBonus: 3,
       cryRelief: 16,
-      wantPatience: 11,
+      wantPatience: 7.0,
       cryRateMult: 1.0
     },
     aunt: {
@@ -185,7 +185,7 @@
       cleanBonus: 1.0,
       toyBonus: 0,
       cryRelief: 24,
-      wantPatience: 13.5,
+      wantPatience: 8.5,
       cryRateMult: 0.8
     }
   };
@@ -539,6 +539,14 @@
     spawnToy(140, 415, true);
     spawnToy(255, 450, true);
 
+    // 라운드 초반부터 울음/간식 텐션이 바로 살아나도록 첫 조카(2단계 이상은 도현 우선)에게 초기 간식 요구 부여
+    const firstHungry = state.nephews.find((n) => n.key === "dohyun") || state.nephews[0];
+    if (firstHungry) {
+      firstHungry.want = SNACKS[Math.floor(Math.random() * SNACKS.length)];
+      firstHungry.wantMax = ct.wantPatience;
+      firstHungry.wantTimer = ct.wantPatience * 0.75;
+    }
+
     overlayTitle.classList.add("hidden");
     overlayResult.classList.add("hidden");
     overlayShop.classList.add("hidden");
@@ -665,14 +673,21 @@
       }
     }
 
-    // 1. 간식 요구 (조카 울음 압박감 강화)
+    // 1. 간식 요구 및 돌발 떼쓰기 울음 (확실하게 울고 보채도록 빈도/패턴 강화)
     const activeWants = state.nephews.filter((other) => other.want !== null).length;
-    if (!n.want && activeWants < 2 && roll < (n.specialty === "snack" ? 0.58 : 0.28)) {
+    if (!n.want && activeWants < 2 && roll < (n.specialty === "snack" ? 0.68 : 0.42)) {
       const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
       n.want = SNACKS[Math.floor(Math.random() * SNACKS.length)];
       n.wantMax = ct.wantPatience;
-      n.wantTimer = n.wantMax;
-      n.isCrying = false;
+      // 30% 확률로 즉시 떼쓰며 울음을 터뜨림!
+      if (Math.random() < 0.3) {
+        n.wantTimer = 0;
+        n.isCrying = true;
+        addFloatText(n.x, n.y - 46, "응애~! 간식 줘요!", "#e84c4c");
+      } else {
+        n.wantTimer = n.wantMax;
+        n.isCrying = false;
+      }
       window.soundManager.playBabyCry();
       return;
     }
@@ -1070,15 +1085,14 @@
       }
 
       if (n.want) {
-        n.wantTimer -= dt;
-        if (n.wantTimer <= 0) {
-          n.wantTimer = 0;
-          if (!n.isCrying) window.soundManager.playBabyCry();
+        n.wantTimer = Math.max(0, n.wantTimer - dt);
+        if (n.wantTimer <= 2.5) {
+          if (!n.isCrying) {
+            window.soundManager.playBabyCry();
+            addFloatText(n.x, n.y - 46, "응애~! 배고파요!", "#e84c4c");
+          }
           n.isCrying = true;
-          cryingCount += 1;
-        } else if (n.wantTimer < n.wantMax * 0.4) {
-          // 인내심이 얼마 안 남으면 슬슬 보채며 울음 게이지 상승 시작
-          cryingCount += 0.25;
+          cryingCount += n.wantTimer <= 0 ? 1.15 : 0.65;
         }
       }
 
