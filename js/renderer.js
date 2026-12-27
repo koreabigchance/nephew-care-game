@@ -108,6 +108,11 @@ class GameRenderer {
       this.drawPuppy(ctx, state.puppy, time);
     }
 
+    // 25단계+ 고정형 1세 막내 아기 '지우' (보행기)
+    if (state.jiwoo && state.jiwoo.active) {
+      this.drawBabyJiwoo(ctx, state.jiwoo, time);
+    }
+
     // 최강 개구쟁이 보스 '태풍이' (항복/체력 0 시 즉시 미표시)
     if (state.boss && state.boss.active && !state.boss.defeated && state.boss.hp > 0) {
       this.drawBossTaepung(ctx, state.boss, time);
@@ -139,6 +144,16 @@ class GameRenderer {
     // 중간 보스 '아라' 전면 깜짝 출현 및 잡혔다 컷인 연출
     if (state.ara && (state.ara.active || state.ara.caughtTimer > 0)) {
       this.drawAraMidBoss(ctx, state.ara, W, time);
+    }
+
+    // 20단계+ 깜짝 정전 어둠 오버레이 및 빛나는 전등 스위치
+    if (state.running && state.blackout && state.blackout.active) {
+      this.drawBlackoutOverlay(ctx, W, H, state.blackout, time);
+    }
+
+    // 20단계+ 현관 초인종 택배 보너스 버튼
+    if (state.running && state.doorbell && state.doorbell.active) {
+      this.drawDoorbellPopup(ctx, state.doorbell, time);
     }
 
     // 연속 콤보 뱃지 & 황금손 모드 연출
@@ -1028,6 +1043,276 @@ class GameRenderer {
     ctx.restore();
   }
 
+  // 25단계+ 고정형 1세 막내 아기 '지우' (아기 보행기 + 쪽쪽이/딸랑이 미션)
+  drawBabyJiwoo(ctx, j, time) {
+    ctx.save();
+    const bob = j.state === "fussy" ? Math.sin(time * 24) * 2.5 : Math.sin(time * 4) * 1.5;
+    const hitPop = j.hitAnim > 0 ? 1 + j.hitAnim * 0.14 : 1;
+    ctx.translate(j.x, j.y + bob);
+    ctx.scale(hitPop, hitPop);
+
+    // 바닥 그림자
+    ctx.fillStyle = "rgba(90, 62, 40, 0.2)";
+    ctx.beginPath();
+    ctx.ellipse(0, 32, 38, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 보행기 하단 프레임 및 바퀴
+    ctx.fillStyle = "#ffd6e0";
+    ctx.strokeStyle = "#b85c78";
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 24, 36, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 보행기 바퀴 3개
+    ctx.fillStyle = "#5c4a42";
+    [-26, 0, 26].forEach((wx) => {
+      ctx.beginPath();
+      ctx.arc(wx, 32, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // 보행기 지지대
+    ctx.strokeStyle = "#f29cb5";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(-22, 22);
+    ctx.lineTo(-18, 2);
+    ctx.moveTo(22, 22);
+    ctx.lineTo(18, 2);
+    ctx.stroke();
+
+    // 지우 몸통 (노랑 아기 우주복)
+    ctx.fillStyle = "#ffe58f";
+    ctx.strokeStyle = "#8c6522";
+    ctx.lineWidth = 2.2;
+    this.roundRect(ctx, -16, -6, 32, 24, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // 지우 머리 (포동포동 1세 아기)
+    ctx.fillStyle = "#ffe0c8";
+    ctx.strokeStyle = "#6e4730";
+    ctx.lineWidth = 2.3;
+    ctx.beginPath();
+    ctx.arc(0, -18, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 정수리 귀여운 새싹 머리카락
+    ctx.strokeStyle = "#5c3b24";
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, -35);
+    ctx.quadraticCurveTo(-5, -43, -10, -39);
+    ctx.moveTo(0, -35);
+    ctx.quadraticCurveTo(6, -44, 10, -38);
+    ctx.stroke();
+
+    // 볼터치
+    ctx.fillStyle = "rgba(255, 132, 152, 0.55)";
+    ctx.beginPath();
+    ctx.ellipse(-10, -14, 4, 2.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(10, -14, 4, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 표정 (보채기 vs 까르르 웃음)
+    if (j.state === "fussy") {
+      // 울먹이는 눈 & 열린 입
+      ctx.strokeStyle = "#3a2518";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-9, -21);
+      ctx.lineTo(-5, -18);
+      ctx.lineTo(-9, -15);
+      ctx.moveTo(9, -21);
+      ctx.lineTo(5, -18);
+      ctx.lineTo(9, -15);
+      ctx.stroke();
+      // 눈물 방울
+      ctx.fillStyle = "#74c0fc";
+      ctx.beginPath();
+      ctx.arc(-11, -11 + (time * 18) % 6, 2.8, 0, Math.PI * 2);
+      ctx.arc(11, -11 + (time * 18 + 3) % 6, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e05666";
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 5.5, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (j.happyTimer > 0) {
+      // 까르르 반달 웃음!
+      ctx.strokeStyle = "#3a2518";
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      ctx.arc(-6, -18, 4, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(6, -18, 4, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = "#ff758f";
+      ctx.beginPath();
+      ctx.arc(0, -11, 5, 0, Math.PI);
+      ctx.fill();
+      // 떠다니는 핑크 하트
+      ctx.fillStyle = "#ff6b9d";
+      ctx.font = "900 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("♥", Math.sin(time * 8) * 14, -44 - ((time * 22) % 16));
+    } else {
+      // 평온한 아기 눈 & 쪽쪽이
+      ctx.fillStyle = "#3a2518";
+      ctx.beginPath();
+      ctx.arc(-6, -19, 2.8, 0, Math.PI * 2);
+      ctx.arc(6, -19, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(-7, -20, 1, 0, Math.PI * 2);
+      ctx.arc(5, -20, 1, 0, Math.PI * 2);
+      ctx.fill();
+      // 분홍 쪽쪽이
+      ctx.fillStyle = "#ff85a2";
+      ctx.strokeStyle = "#b84562";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, -11, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 보행기 상단 트레이
+    ctx.fillStyle = "#fff5f7";
+    ctx.strokeStyle = "#d97795";
+    ctx.lineWidth = 2.2;
+    this.roundRect(ctx, -30, 0, 60, 13, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // 이름표
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.strokeStyle = "#e07a9a";
+    ctx.lineWidth = 1.6;
+    this.roundRect(ctx, -28, 36, 56, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#a63a5c";
+    ctx.font = "900 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("막내 지우", 0, 48);
+
+    // 보채기 미션 말풍선 (클릭 유도!)
+    if (j.state === "fussy") {
+      const pulse = 1 + Math.sin(time * 14) * 0.06;
+      ctx.save();
+      ctx.translate(10, -56);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = "#fff0f6";
+      ctx.strokeStyle = "#e63973";
+      ctx.lineWidth = 2.4;
+      this.roundRect(ctx, -56, -18, 112, 30, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#c9184a";
+      ctx.font = "900 11px sans-serif";
+      ctx.textAlign = "center";
+      const label = j.mission === "pacifier" ? "클릭! 쪽쪽이 주기" : `연타! 딸랑이 x${j.tapsLeft}`;
+      ctx.fillText(label, 0, 1);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // 20단계+ 깜짝 정전 어둠 오버레이 및 빛나는 전등 스위치
+  drawBlackoutOverlay(ctx, W, H, bo, time) {
+    ctx.save();
+    // 스위치 주변만 환하게 비추는 어둠 그라데이션
+    const rad = ctx.createRadialGradient(bo.switchX, bo.switchY, 24, bo.switchX, bo.switchY, 260);
+    rad.addColorStop(0, "rgba(20, 24, 42, 0.12)");
+    rad.addColorStop(0.28, "rgba(16, 20, 38, 0.62)");
+    rad.addColorStop(1, "rgba(10, 14, 28, 0.84)");
+    ctx.fillStyle = rad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 빛나는 전등 스위치 박스
+    const pulse = 1 + Math.sin(time * 14) * 0.08;
+    ctx.save();
+    ctx.translate(bo.switchX, bo.switchY);
+    ctx.scale(pulse, pulse);
+
+    ctx.shadowColor = "#ffe066";
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = "#fff9db";
+    ctx.strokeStyle = "#f59f00";
+    ctx.lineWidth = 3;
+    this.roundRect(ctx, -22, -28, 44, 56, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // 스위치 버튼 (꺼진 상태 표시)
+    ctx.fillStyle = "#ffd43b";
+    ctx.strokeStyle = "#b87400";
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, -10, -14, 20, 28, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // '불 켜기!' 안내 뱃지
+    ctx.fillStyle = "#ffd43b";
+    ctx.strokeStyle = "#5c3b00";
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, -36, -54, 72, 22, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#4a2c00";
+    ctx.font = "900 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("불 켜기!", 0, -39);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  // 20단계+ 현관 초인종 택배 찬스 팝업
+  drawDoorbellPopup(ctx, db, time) {
+    ctx.save();
+    const shake = Math.sin(time * 20) * 3;
+    ctx.translate(db.x + shake, db.y);
+
+    ctx.shadowColor = "rgba(83, 184, 154, 0.55)";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#e6fcf5";
+    ctx.strokeStyle = "#12b886";
+    ctx.lineWidth = 3;
+    this.roundRect(ctx, -44, -32, 88, 64, 16);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // 택배 상자 아이콘
+    ctx.fillStyle = "#e8a864";
+    ctx.strokeStyle = "#7c4a18";
+    ctx.lineWidth = 2;
+    this.roundRect(ctx, -14, -22, 28, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffd43b";
+    ctx.fillRect(-3, -22, 6, 22);
+
+    ctx.fillStyle = "#087f5b";
+    ctx.font = "900 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("택배 도착!", 0, 13);
+    ctx.fillStyle = "#d9480f";
+    ctx.font = "900 9.5px sans-serif";
+    ctx.fillText(`쿨초기화 ${Math.ceil(db.timer)}초`, 0, 26);
+    ctx.restore();
+  }
+
   // 귀가 임박 15초 긴급 피버타임 빨간 맥동 연출
   drawUrgentFever(ctx, W, H, state, time) {
     ctx.save();
@@ -1204,6 +1489,9 @@ class GameRenderer {
     } else if (theme === "kidsroom") {
       wallGrad.addColorStop(0, "#f2ebff");
       wallGrad.addColorStop(1, "#e5dcf9");
+    } else if (theme === "sunset") {
+      wallGrad.addColorStop(0, "#ffd8b8");
+      wallGrad.addColorStop(1, "#f7bfa0");
     } else {
       wallGrad.addColorStop(0, "#f9eed8");
       wallGrad.addColorStop(1, "#f2e1c3");
