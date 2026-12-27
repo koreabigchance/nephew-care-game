@@ -193,9 +193,13 @@
   const SNACKS = ["milk", "cookie", "berry"];
   const TOY_SHAPES = ["block", "ball", "bear"];
   const TOY_COLORS = ["#f0745d", "#54a0ff", "#f6c453", "#5bc4a8", "#a29bfe"];
+  // 단계별 해금 위험물 5종 (2단계 콘센트/화분 -> 4단계 컴퓨터 -> 6단계 에어컨 -> 8단계 동전)
   const DANGER_POINTS = [
-    { kind: "outlet", x: 340, y: 215, label: "콘센트에 손대려고 해요!" },
-    { kind: "plant", x: 386, y: 238, label: "화분을 밀고 있어요!" }
+    { kind: "outlet", minStage: 2, x: 340, y: 215, label: "콘센트에 손대려고 해요!", messPerSec: 2.8, cryPerSec: 1.8 },
+    { kind: "plant", minStage: 2, x: 386, y: 238, label: "화분을 밀고 있어요!", messPerSec: 3.8, cryPerSec: 0.8 },
+    { kind: "computer", minStage: 4, x: 82, y: 252, label: "컴퓨터를 막 누르고 있어요!", messPerSec: 3.4, cryPerSec: 1.6 },
+    { kind: "aircon", minStage: 6, x: 136, y: 234, label: "에어컨을 만지고 있어요!", messPerSec: 2.4, cryPerSec: 3.4 },
+    { kind: "coin", minStage: 8, x: 248, y: 495, label: "바닥 동전을 입에 넣으려 해요!", messPerSec: 2.6, cryPerSec: 5.5 }
   ];
 
   const canvas = document.getElementById("game-canvas");
@@ -677,19 +681,20 @@
       }
     }
 
-    // 1. 위험 구역(콘센트/화분) 돌진 — 단계가 올라갈수록 훨씬 빈번하고 빠르게 돌진!
+    // 1. 위험 구역(콘센트/화분/컴퓨터/에어컨/동전) 돌진 — 단계별 신규 위험물 순차 해금!
     const stageNum = state.stageConfig.stage;
     const maxConcurrentDangers = stageNum >= 6 ? 2 : 1;
     const activeDangers = state.nephews.filter((other) => other.dangerTimer > 0).length;
     const dangerChance = Math.min(0.48, 0.2 + Math.max(0, stageNum - 2) * 0.035);
-    if (stageNum >= 2 && n.dangerTimer <= 0 && activeDangers < maxConcurrentDangers && roll < dangerChance) {
-      const dp = DANGER_POINTS[Math.floor(Math.random() * DANGER_POINTS.length)];
+    const unlockedDangers = DANGER_POINTS.filter((d) => stageNum >= d.minStage);
+    if (unlockedDangers.length > 0 && n.dangerTimer <= 0 && activeDangers < maxConcurrentDangers && roll < dangerChance) {
+      const dp = unlockedDangers[Math.floor(Math.random() * unlockedDangers.length)];
       n.targetX = dp.x;
       n.targetY = dp.y;
       n.dangerKind = dp.kind;
       n.dangerTimer = Math.max(4.5, 7.5 - Math.max(0, stageNum - 3) * 0.35);
       showToast(`${n.name}: ${dp.label} 빨리 눌러 막으세요!`, 2.2);
-      if (dp.kind === "outlet") window.soundManager.playDangerElectric();
+      if (dp.kind === "outlet" || dp.kind === "computer") window.soundManager.playDangerElectric();
       else window.soundManager.playDangerWobble();
       return;
     }
@@ -865,13 +870,13 @@
             if (state.toys.includes(target)) {
               state.toys = state.toys.filter((t) => t !== target);
               addStat("toys", 1);
-              state.messGauge = Math.max(0, state.messGauge - 5);
+              state.messGauge = Math.max(0, state.messGauge - 2.0);
               addParticles(target.x, target.y, "#5bc4a8", 6);
               window.soundManager.playRobotSuck();
             } else {
               state.messes = state.messes.filter((m) => m !== target);
               addStat("spills", 1);
-              state.messGauge = Math.max(0, state.messGauge - 7);
+              state.messGauge = Math.max(0, state.messGauge - 3.0);
               addParticles(target.x, target.y, "#74b9ff", 8);
               window.soundManager.playRobotSuck();
             }
@@ -929,7 +934,7 @@
             p.carryingToy = null;
             p.fetchCooldown = 6.5;
             addStat("toys", 1);
-            state.messGauge = Math.max(0, state.messGauge - 4);
+            state.messGauge = Math.max(0, state.messGauge - 2.0);
             addParticles(state.toyBox.x, state.toyBox.y - 10, "#ffd24c", 6);
             addFloatText(p.x, p.y - 26, "멍! 정리 도왔어요!", "#218c74");
             window.soundManager.playToyBoxDrop();
@@ -1078,6 +1083,12 @@
       }
 
       if (n.dangerTimer > 0) {
+        // 위험 행동 진행 중 종류별로 실시간 난장판 / 울음 게이지 상승!
+        const dpInfo = DANGER_POINTS.find((d) => d.kind === n.dangerKind);
+        if (dpInfo) {
+          state.messGauge = Math.min(100, state.messGauge + dpInfo.messPerSec * dt);
+          state.cryGauge = Math.min(100, state.cryGauge + dpInfo.cryPerSec * dt);
+        }
         n.dangerTimer -= dt;
         if (n.dangerTimer <= 0) {
           const penalty = Math.min(28, 16 + Math.max(0, state.stageConfig.stage - 2));
@@ -1112,19 +1123,19 @@
       }
     });
 
-    // 긴장감 있는 집 난장판 / 조카 울음 게이지 상승 곡선
+    // 긴장감 있는 집 난장판 / 조카 울음 게이지 상승 곡선 (자연 회복 최소화)
     const clutterCount = state.toys.length * 1.05 + state.messes.length * 1.75;
     if (clutterCount > 0) {
       state.messGauge += clutterCount * 0.92 * state.stageConfig.messRate * dt;
     } else {
-      state.messGauge = Math.max(0, state.messGauge - 1.8 * dt);
+      state.messGauge = Math.max(0, state.messGauge - 0.7 * dt);
     }
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
     if (cryingCount > 0) {
       state.cryGauge += cryingCount * 8.5 * ct.cryRateMult * dt;
     } else {
-      state.cryGauge = Math.max(0, state.cryGauge - 1.8 * dt);
+      state.cryGauge = Math.max(0, state.cryGauge - 1.2 * dt);
     }
 
     state.messGauge = Math.min(100, Math.max(0, state.messGauge));
@@ -1385,7 +1396,8 @@
           state.flyingToys.push({ ...t });
           addStat("toys", 1);
           const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-          state.messGauge = Math.max(0, state.messGauge - (6 + saveData.upgrades.magnet + ct.toyBonus));
+          const toyDropRelief = 2.0 + saveData.upgrades.magnet * 0.35 + (ct.toyBonus > 0 ? 0.8 : 0);
+          state.messGauge = Math.max(0, state.messGauge - toyDropRelief);
           addFloatText(t.x, t.y - 20, "황금 싹쓸이!", "#d98200");
           registerCombo(t.x, t.y);
           window.soundManager.playToyBoxDrop();
@@ -1420,7 +1432,7 @@
         if (m.hp <= 0) {
           state.messes.splice(i, 1);
           addStat(m.kind === "spill" ? "spills" : "scribbles", 1);
-          state.messGauge = Math.max(0, state.messGauge - 8);
+          state.messGauge = Math.max(0, state.messGauge - 3.5);
           addParticles(m.x, m.y, state.goldenHandTimer > 0 ? "#ffd24c" : "#5bc4a8", 12);
           addFloatText(m.x, m.y - 18, m.kind === "spill" ? "쪽! 깔끔 흡수!" : "벽지 깔끔!", "#218c74");
           registerCombo(m.x, m.y);
@@ -1460,7 +1472,7 @@
           if (m.hp <= 0) {
             state.messes.splice(i, 1);
             addStat(m.kind === "spill" ? "spills" : "scribbles", 1);
-            state.messGauge = Math.max(0, state.messGauge - 8);
+            state.messGauge = Math.max(0, state.messGauge - 3.5);
             addParticles(m.x, m.y, "#5bc4a8", 10);
             addFloatText(m.x, m.y - 14, "반짝반짝!", "#218c74");
             registerCombo(m.x, m.y);
@@ -1493,9 +1505,10 @@
 
       if (inBox) {
         const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
+        const toyDropRelief = 2.0 + saveData.upgrades.magnet * 0.35 + (ct.toyBonus > 0 ? 0.8 : 0);
         state.toys = state.toys.filter((t) => t !== toy);
         addStat("toys", 1);
-        state.messGauge = Math.max(0, state.messGauge - (6 + saveData.upgrades.magnet + ct.toyBonus));
+        state.messGauge = Math.max(0, state.messGauge - toyDropRelief);
         addParticles(box.x, box.y - 12, "#f6c453", 10);
         addFloatText(box.x, box.y - 44, "정리 완료!", "#b5651d");
         registerCombo(box.x, box.y - 24);
