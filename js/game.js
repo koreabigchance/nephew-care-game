@@ -341,6 +341,7 @@
       caretaker: "uncle",
       skipGuide: false,
       upgrades: { mop: 0, magnet: 0, tv: 0 },
+      extraSkills: { tv: 0, bot: 0 },
       costumes: [],
       equippedCostumes: { head: null, face: null, neck: null, back: null },
       stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0, aras: 0, blackouts: 0, jiwoo: 0 },
@@ -366,6 +367,10 @@
           caretaker: p.caretaker === "aunt" ? "aunt" : "uncle",
           skipGuide: Boolean(p.skipGuide),
           upgrades: { ...base.upgrades, ...(p.upgrades || {}) },
+          extraSkills: {
+            tv: Math.min(3, Math.max(0, Number(p.extraSkills && p.extraSkills.tv) || 0)),
+            bot: Math.min(3, Math.max(0, Number(p.extraSkills && p.extraSkills.bot) || 0))
+          },
           costumes: Array.isArray(p.costumes) ? p.costumes : [],
           equippedCostumes: eq,
           stats: { ...base.stats, ...(p.stats || {}) },
@@ -1548,15 +1553,25 @@
     elCryBar.style.width = `${cryPct}%`;
     elCryText.textContent = `${cryPct}%`;
 
-    btnSkillTv.disabled = !state.running || state.tvTimer > 0 || state.tvCooldown > 0;
+    const isStage25Plus = state.stageConfig && state.stageConfig.stage >= 25;
+    const extraTv = (saveData.extraSkills && saveData.extraSkills.tv) || 0;
+    const extraBot = (saveData.extraSkills && saveData.extraSkills.bot) || 0;
+
+    const canUseExtraTv = isStage25Plus && extraTv > 0 && state.tvTimer <= 0 && state.tvCooldown > 0;
+    btnSkillTv.disabled = !state.running || state.tvTimer > 0 || (state.tvCooldown > 0 && !canUseExtraTv);
     cdTv.textContent = state.tvTimer > 0
       ? `사용중 ${Math.ceil(state.tvTimer)}초`
-      : (state.tvCooldown > 0 ? `${Math.ceil(state.tvCooldown)}초` : "준비됨");
+      : state.tvCooldown > 0
+        ? (canUseExtraTv ? `추가(${extraTv}) ${Math.ceil(state.tvCooldown)}초` : `${Math.ceil(state.tvCooldown)}초`)
+        : (isStage25Plus && extraTv > 0 ? `준비됨 (+${extraTv})` : "준비됨");
 
-    btnSkillBot.disabled = !state.running || state.robot.active || state.botCooldown > 0;
+    const canUseExtraBot = isStage25Plus && extraBot > 0 && !state.robot.active && state.botCooldown > 0;
+    btnSkillBot.disabled = !state.running || state.robot.active || (state.botCooldown > 0 && !canUseExtraBot);
     cdBot.textContent = state.robot.active
       ? `사용중 ${Math.ceil(state.robot.timer)}초`
-      : (state.botCooldown > 0 ? `${Math.ceil(state.botCooldown)}초` : "준비됨");
+      : state.botCooldown > 0
+        ? (canUseExtraBot ? `추가(${extraBot}) ${Math.ceil(state.botCooldown)}초` : `${Math.ceil(state.botCooldown)}초`)
+        : (isStage25Plus && extraBot > 0 ? `준비됨 (+${extraBot})` : "준비됨");
   }
 
   function getCanvasPos(clientX, clientY) {
@@ -1998,7 +2013,18 @@
   });
 
   btnSkillTv.addEventListener("click", () => {
-    if (!state.running || state.paused || state.tvTimer > 0 || state.tvCooldown > 0) return;
+    if (!state.running || state.paused || state.tvTimer > 0) return;
+    let usedExtra = false;
+    if (state.tvCooldown > 0) {
+      if (state.stageConfig.stage >= 25 && (saveData.extraSkills.tv || 0) > 0) {
+        saveData.extraSkills.tv -= 1;
+        persistSave();
+        state.tvCooldown = 0;
+        usedExtra = true;
+      } else {
+        return;
+      }
+    }
     state.tvTimer = 7.0;
     if (saveData.upgrades.tv > 0) {
       state.cryGauge = Math.max(0, state.cryGauge - saveData.upgrades.tv * 5);
@@ -2007,18 +2033,44 @@
     state.fight.pair = [];
     if (state.boss.active && !state.boss.defeated) {
       state.boss.stunTimer = 3.2;
-      showToast("만화 틀기 성공! 태풍이가 멍때리는 3초간 2배 연타 찬스!", 2.5);
+      showToast(
+        usedExtra
+          ? `만화 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.tv}개) 태풍이 3초 기절!`
+          : "만화 틀기 성공! 태풍이가 멍때리는 3초간 2배 연타 찬스!",
+        2.5
+      );
     } else {
-      showToast("몽글삐약 TV 방영! 7초간 조카들이 앉아서 신나게 시청합니다!", 2.4);
+      showToast(
+        usedExtra
+          ? `만화 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.tv}개) 7초간 방영!`
+          : "몽글삐약 TV 방영! 7초간 조카들이 앉아서 신나게 시청합니다!",
+        2.4
+      );
     }
     window.soundManager.playTvOn();
     updateHud();
   });
 
   btnSkillBot.addEventListener("click", () => {
-    if (!state.running || state.paused || state.robot.active || state.botCooldown > 0) return;
+    if (!state.running || state.paused || state.robot.active) return;
+    let usedExtra = false;
+    if (state.botCooldown > 0) {
+      if (state.stageConfig.stage >= 25 && (saveData.extraSkills.bot || 0) > 0) {
+        saveData.extraSkills.bot -= 1;
+        persistSave();
+        state.botCooldown = 0;
+        usedExtra = true;
+      } else {
+        return;
+      }
+    }
     state.robot = { active: true, x: 225, y: 540, timer: 7.0 };
-    showToast("로봇청소기 출동! 7초간 바닥을 자동으로 정리합니다!", 2.2);
+    showToast(
+      usedExtra
+        ? `로봇청소기 추가 충전권 사용! (남은 보유: ${saveData.extraSkills.bot}개) 7초간 출동!`
+        : "로봇청소기 출동! 7초간 바닥을 자동으로 정리합니다!",
+      2.2
+    );
     window.soundManager.playRobotStart();
     updateHud();
   });
@@ -2185,6 +2237,62 @@
           elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
           openShop("upgrades");
         });
+        row.appendChild(buyBtn);
+        shopList.appendChild(row);
+      });
+
+      // 25단계+ 비상 치트키 추가 충전권 (각 300원, 최대 3개 보유 제한)
+      const EXTRA_SKILL_DEFS = [
+        {
+          id: "tv",
+          name: "만화 틀기 추가 충전권",
+          desc: "25단계+ 쿨타임 중에도 즉시 만화 틀기 발동 (최대 3개 보유)",
+          cost: 300,
+          maxCount: 3
+        },
+        {
+          id: "bot",
+          name: "로봇청소기 추가 충전권",
+          desc: "25단계+ 쿨타임 중에도 즉시 로봇청소기 출동 (최대 3개 보유)",
+          cost: 300,
+          maxCount: 3
+        }
+      ];
+      const unlocked25 = saveData.stage >= 25;
+      EXTRA_SKILL_DEFS.forEach((sk) => {
+        const count = (saveData.extraSkills && saveData.extraSkills[sk.id]) || 0;
+        const isMax = count >= sk.maxCount;
+        const row = document.createElement("div");
+        row.className = "shop-item";
+        row.innerHTML = `
+          <div class="shop-item-info">
+            <h4>${sk.name} (${count}/${sk.maxCount}개)</h4>
+            <p>${sk.desc}</p>
+          </div>
+        `;
+        const buyBtn = document.createElement("button");
+        buyBtn.type = "button";
+        buyBtn.className = "buy-btn";
+        if (!unlocked25) {
+          buyBtn.textContent = "25단계 해금";
+          buyBtn.disabled = true;
+        } else if (isMax) {
+          buyBtn.textContent = "최대(3개)";
+          buyBtn.disabled = true;
+        } else {
+          buyBtn.textContent = `${sk.cost.toLocaleString()}원`;
+          buyBtn.disabled = saveData.coins < sk.cost;
+          buyBtn.addEventListener("click", () => {
+            if (saveData.coins < sk.cost || count >= sk.maxCount) return;
+            saveData.coins -= sk.cost;
+            saveData.extraSkills[sk.id] = count + 1;
+            persistSave();
+            window.soundManager.playCoinBuy();
+            elCoins.textContent = `${saveData.coins.toLocaleString()}원`;
+            updateHud();
+            openShop("upgrades");
+          });
+        }
         row.appendChild(buyBtn);
         shopList.appendChild(row);
       });
