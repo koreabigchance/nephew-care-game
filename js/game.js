@@ -356,18 +356,18 @@
       hasPuppy: true,
       hasBoss: true,
       hasVideoCall: true,
-      videoTargetMess: 36,
-      bossHp: Math.min(18, 12 + extra),
-      bossSpeed: Math.min(275, 165 + extra * 28),
-      bossActionInterval: Math.max(4.4, 5.6 - extra * 0.2),
-      actionInterval: Math.max(2.7, 3.8 - extra * 0.16),
-      messRate: 1.08 + extra * 0.06,
-      maxSpills: 3,
-      maxScribbles: 3,
-      spillCooldown: 8.0,
-      scribbleCooldown: 7.5,
-      rewardBase: 460 + extra * 70,
-      intro: `${stageNum}단계: 초고속 태풍이 등장! 만화 틀기와 황금손으로 제압하세요!`
+      videoTargetMess: Math.max(28, 38 - extra),
+      bossHp: Math.min(28, 12 + extra * 2),
+      bossSpeed: Math.min(310, 165 + extra * 28),
+      bossActionInterval: Math.max(3.2, 5.4 - extra * 0.3),
+      actionInterval: Math.max(1.45, 3.2 - extra * 0.22),
+      messRate: 1.32 + extra * 0.14,
+      maxSpills: Math.min(4, 3 + Math.floor(extra / 3)),
+      maxScribbles: Math.min(4, 3 + Math.floor(extra / 3)),
+      spillCooldown: Math.max(4.0, 7.5 - extra * 0.4),
+      scribbleCooldown: Math.max(4.0, 7.5 - extra * 0.4),
+      rewardBase: 460 + extra * 80,
+      intro: `${stageNum}단계: 초고속 조카들과 태풍이 총출동! 화분과 콘센트를 사수하세요!`
     };
   }
 
@@ -505,7 +505,10 @@
     };
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
 
+    // 단계가 올라갈수록 조카들의 이동 속도 가속 (+12%/단계, 최대 2.6배) & 인내심 단축
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
+    const stageSpeedMult = Math.min(2.6, 1 + (cfg.stage - 1) * 0.12);
+    const stagePatience = Math.max(4.5, ct.wantPatience - Math.max(0, cfg.stage - 5) * 0.35);
     state.nephews = cfg.nephews.map((key, idx) => {
       const tpl = NEPHEW_TEMPLATES[key];
       const startX = 115 + idx * 105;
@@ -513,6 +516,7 @@
       return {
         id: idx + 1,
         ...tpl,
+        speed: Math.round(tpl.speed * stageSpeedMult),
         x: startX,
         y: startY,
         targetX: startX,
@@ -521,10 +525,10 @@
         isMoving: false,
         walkPhase: idx * 2,
         stepDustTimer: 0.3,
-        actionTimer: 2.0 + idx * 1.4,
+        actionTimer: Math.max(1.0, 2.0 - (cfg.stage - 1) * 0.1) + idx * 1.1,
         want: null,
         wantTimer: 0,
-        wantMax: ct.wantPatience,
+        wantMax: stagePatience,
         isCrying: false,
         dangerTimer: 0,
         dangerKind: null,
@@ -673,14 +677,32 @@
       }
     }
 
-    // 1. 간식 요구 및 돌발 떼쓰기 울음 (확실하게 울고 보채도록 빈도/패턴 강화)
+    // 1. 위험 구역(콘센트/화분) 돌진 — 단계가 올라갈수록 훨씬 빈번하고 빠르게 돌진!
+    const stageNum = state.stageConfig.stage;
+    const maxConcurrentDangers = stageNum >= 6 ? 2 : 1;
+    const activeDangers = state.nephews.filter((other) => other.dangerTimer > 0).length;
+    const dangerChance = Math.min(0.48, 0.2 + Math.max(0, stageNum - 2) * 0.035);
+    if (stageNum >= 2 && n.dangerTimer <= 0 && activeDangers < maxConcurrentDangers && roll < dangerChance) {
+      const dp = DANGER_POINTS[Math.floor(Math.random() * DANGER_POINTS.length)];
+      n.targetX = dp.x;
+      n.targetY = dp.y;
+      n.dangerKind = dp.kind;
+      n.dangerTimer = Math.max(4.5, 7.5 - Math.max(0, stageNum - 3) * 0.35);
+      showToast(`${n.name}: ${dp.label} 빨리 눌러 막으세요!`, 2.2);
+      if (dp.kind === "outlet") window.soundManager.playDangerElectric();
+      else window.soundManager.playDangerWobble();
+      return;
+    }
+
+    // 2. 간식 요구 및 돌발 떼쓰기 울음
     const activeWants = state.nephews.filter((other) => other.want !== null).length;
-    if (!n.want && activeWants < 2 && roll < (n.specialty === "snack" ? 0.68 : 0.42)) {
+    const maxWants = stageNum >= 7 ? 3 : 2;
+    if (!n.want && activeWants < maxWants && roll < (n.specialty === "snack" ? 0.72 : 0.48)) {
       const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
+      const stagePatience = Math.max(4.5, ct.wantPatience - Math.max(0, stageNum - 5) * 0.35);
       n.want = SNACKS[Math.floor(Math.random() * SNACKS.length)];
-      n.wantMax = ct.wantPatience;
-      // 30% 확률로 즉시 떼쓰며 울음을 터뜨림!
-      if (Math.random() < 0.3) {
+      n.wantMax = stagePatience;
+      if (Math.random() < Math.min(0.5, 0.3 + Math.max(0, stageNum - 4) * 0.025)) {
         n.wantTimer = 0;
         n.isCrying = true;
         addFloatText(n.x, n.y - 46, "응애~! 간식 줘요!", "#e84c4c");
@@ -689,20 +711,6 @@
         n.isCrying = false;
       }
       window.soundManager.playBabyCry();
-      return;
-    }
-
-    // 2. 위험 구역 돌진
-    const anyDanger = state.nephews.some((other) => other.dangerTimer > 0);
-    if (state.stageConfig.stage >= 2 && !anyDanger && roll > 0.78) {
-      const dp = DANGER_POINTS[Math.floor(Math.random() * DANGER_POINTS.length)];
-      n.targetX = dp.x;
-      n.targetY = dp.y;
-      n.dangerKind = dp.kind;
-      n.dangerTimer = 8.5;
-      showToast(`${n.name}: ${dp.label} 눌러서 막으세요!`, 2.4);
-      if (dp.kind === "outlet") window.soundManager.playDangerElectric();
-      else window.soundManager.playDangerWobble();
       return;
     }
 
@@ -1072,10 +1080,11 @@
       if (n.dangerTimer > 0) {
         n.dangerTimer -= dt;
         if (n.dangerTimer <= 0) {
-          state.messGauge = Math.min(100, state.messGauge + 16);
+          const penalty = Math.min(28, 16 + Math.max(0, state.stageConfig.stage - 2));
+          state.messGauge = Math.min(100, state.messGauge + penalty);
           state.shakeTimer = 0.28;
           resetCombo();
-          addFloatText(n.x, n.y - 36, "사고 발생! +16%", "#e84c4c");
+          addFloatText(n.x, n.y - 36, `사고 발생! +${penalty}%`, "#e84c4c");
           addParticles(n.x, n.y, "#e84c4c", 12);
           window.soundManager.playAccident();
           n.dangerKind = null;
