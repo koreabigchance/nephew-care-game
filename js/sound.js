@@ -371,6 +371,40 @@ class SoundManager {
     this.playTone(980, 0.045, "square", 0.06);
   }
 
+  // 연속 콤보 상승 차임 (콤보가 높을수록 음정이 경쾌하게 상승)
+  playComboHit(combo) {
+    const base = 520 + Math.min(combo, 12) * 55;
+    this.playTone(base, 0.08, "sine", 0.11, base * 1.15);
+  }
+
+  // 8콤보 황금손 발동! (화려한 골든 아르페지오)
+  playGoldenHand() {
+    const notes = [587, 740, 880, 1175, 1480];
+    notes.forEach((n, i) => {
+      this.playTone(n, 0.16, "triangle", 0.15, null, i * 0.06);
+    });
+  }
+
+  // 엄빠 영상통화 벨소리 (따르르릉~)
+  playPhoneRing() {
+    this.playTone(880, 0.12, "sine", 0.14, 1175, 0);
+    this.playTone(1175, 0.12, "sine", 0.14, 880, 0.14);
+    this.playTone(880, 0.12, "sine", 0.14, 1175, 0.3);
+  }
+
+  // 조카 형제 싸움 번개 스파크
+  playFightZap() {
+    this.playNoise(0.1, "bandpass", 1800, 1.5, 0.14, 0);
+    this.playTone(420, 0.1, "sawtooth", 0.09, 260, 0);
+    this.playTone(540, 0.1, "sawtooth", 0.09, 320, 0.1);
+  }
+
+  // 황금 장난꾸러기 간지럽히기 (까르르~)
+  playTickleGiggle() {
+    this.playTone(720, 0.06, "sine", 0.13, 980, 0);
+    this.playTone(860, 0.07, "sine", 0.13, 1180, 0.07);
+  }
+
   // 스테이지 클리어 팡파레
   playWin() {
     const notes = [523, 659, 784, 1046, 1319];
