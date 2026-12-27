@@ -505,7 +505,7 @@
       addStat("golden", 1);
       window.soundManager.playGoldenHand();
       addParticles(225, 310, "#ffd24c", 20);
-      showToast("8콤보 달성! 5.5초간 황금손 원터치 싹쓸이 발동!", 2.5);
+      showToast("8콤보 달성! 5.5초간 황금손 발동! 정리 효과 2배 + 보너스 수고비!", 2.5);
     }
   }
 
@@ -1463,22 +1463,10 @@
       }
     }
 
-    // 2. 장난감 잡기 (황금손 발동 중이면 원터치 즉시 수납함으로 발사!)
+    // 2. 장난감 잡기 (항상 드래그해서 장난감 함에 수납하도록 통일)
     for (let i = state.toys.length - 1; i >= 0; i--) {
       const t = state.toys[i];
       if (Math.hypot(pos.x - t.x, pos.y - t.y) < 34) {
-        if (state.goldenHandTimer > 0) {
-          state.toys.splice(i, 1);
-          state.flyingToys.push({ ...t });
-          addStat("toys", 1);
-          const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-          const toyDropRelief = 3.5 + saveData.upgrades.magnet * 0.5 + (ct.toyBonus > 0 ? 1.0 : 0);
-          state.messGauge = Math.max(0, state.messGauge - toyDropRelief);
-          addFloatText(t.x, t.y - 20, "황금 싹쓸이!", "#d98200");
-          registerCombo(t.x, t.y);
-          window.soundManager.playToyBoxDrop();
-          return;
-        }
         state.dragItem = { type: "toy", ref: t, startX: pos.x, startY: pos.y };
         window.soundManager.playToyPickup();
         return;
@@ -1572,27 +1560,30 @@
     if (state.dragItem.type === "toy") {
       const toy = state.dragItem.ref;
       const box = state.toyBox;
-      const bonusRadius = saveData.upgrades.magnet * 18;
+      const dragDist = Math.hypot(pos.x - state.dragItem.startX, pos.y - state.dragItem.startY);
+      // 대형 장난감 함 보너스 반경을 적정 수준(+6px/레벨)으로 제한하고 실제 드래그 이동 시에만 수납 인정
+      const bonusRadius = saveData.upgrades.magnet * 6;
       const inBox =
-        pos.x > box.x - box.w / 2 - 22 - bonusRadius &&
-        pos.x < box.x + box.w / 2 + 22 + bonusRadius &&
-        pos.y > box.y - box.h / 2 - 22 - bonusRadius &&
-        pos.y < box.y + box.h / 2 + 22 + bonusRadius;
+        dragDist > 12 &&
+        pos.x > box.x - box.w / 2 - 10 - bonusRadius &&
+        pos.x < box.x + box.w / 2 + 10 + bonusRadius &&
+        pos.y > box.y - box.h / 2 - 10 - bonusRadius &&
+        pos.y < box.y + box.h / 2 + 10 + bonusRadius;
 
       if (inBox) {
         const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-        const toyDropRelief = 3.5 + saveData.upgrades.magnet * 0.5 + (ct.toyBonus > 0 ? 1.0 : 0);
+        const goldenMult = state.goldenHandTimer > 0 ? 1.8 : 1.0;
+        const toyDropRelief = (3.5 + saveData.upgrades.magnet * 0.5 + (ct.toyBonus > 0 ? 1.0 : 0)) * goldenMult;
         state.toys = state.toys.filter((t) => t !== toy);
         addStat("toys", 1);
         state.messGauge = Math.max(0, state.messGauge - toyDropRelief);
-        addParticles(box.x, box.y - 12, "#f6c453", 10);
-        addFloatText(box.x, box.y - 44, "정리 완료!", "#b5651d");
+        addParticles(box.x, box.y - 12, state.goldenHandTimer > 0 ? "#ffd24c" : "#f6c453", 10);
+        addFloatText(box.x, box.y - 44, state.goldenHandTimer > 0 ? "황금 정리 2배!" : "정리 완료!", "#b5651d");
         registerCombo(box.x, box.y - 24);
         window.soundManager.playToyBoxDrop();
       } else {
         toy.x = Math.max(35, Math.min(415, pos.x));
         toy.y = Math.max(240, Math.min(580, pos.y));
-        const dragDist = Math.hypot(pos.x - state.dragItem.startX, pos.y - state.dragItem.startY);
         if (dragDist > 26) {
           state.messGauge = Math.min(100, state.messGauge + 6);
           state.shakeTimer = 0.2;
