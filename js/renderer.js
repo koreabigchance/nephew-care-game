@@ -145,8 +145,9 @@ class GameRenderer {
       this.drawBossHpBar(ctx, state.boss, W, time);
     }
 
-    // 귀가 15초 전 빨간색 긴급 피버타임 연출
-    if (state.running && state.timeLeft <= 15) {
+    // 귀가 임박 긴급 피버타임 연출 (단계 길이에 맞춘 피버 임계값 사용)
+    const feverAt = state.feverThreshold || 15;
+    if (state.running && state.timeLeft <= feverAt) {
       this.drawUrgentFever(ctx, W, H, state, time);
     }
     ctx.restore();
