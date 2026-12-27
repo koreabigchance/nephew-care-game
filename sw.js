@@ -1,4 +1,4 @@
-const CACHE_NAME = "nephew-care-pwa-v6";
+const CACHE_NAME = "nephew-care-pwa-v7";
 const CORE_ASSETS = [
   "./",
   "./index.html",
