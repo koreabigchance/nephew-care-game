@@ -1133,7 +1133,7 @@
       if (a.active) {
         a.timer -= dt;
         a.x += 148 * dt;
-        a.y += Math.sin(state.elapsed * 5.2) * 32 * dt;
+        a.y += Math.sin((3.5 - a.timer) * 5.2) * 32 * dt;
         // 움직이면서 무지개 페인트 물방울 파티클 흩날림
         if (Math.random() < 0.55) {
           const pColors = ["#ff6b9d", "#ffd93d", "#4ecdc4", "#a29bfe"];
