@@ -184,6 +184,14 @@
   const cdTv = document.getElementById("cd-tv");
   const cdBot = document.getElementById("cd-bot");
 
+  const overlayOpening = document.getElementById("overlay-opening");
+  const openingVideo = document.getElementById("opening-video");
+  const openingCaption = document.getElementById("opening-caption");
+  const openingProgressBar = document.getElementById("opening-progress-bar");
+  const btnSkipOpening = document.getElementById("btn-skip-opening");
+  const btnTapOpening = document.getElementById("btn-tap-opening");
+  const btnReplayOpening = document.getElementById("btn-replay-opening");
+
   const overlayTitle = document.getElementById("overlay-title");
   const overlayResult = document.getElementById("overlay-result");
   const overlayShop = document.getElementById("overlay-shop");
@@ -1798,6 +1806,84 @@
   syncCaretakerCards();
   elStage.textContent = `${saveData.stage}단계`;
   elCoins.textContent = `${saveData.coins}원`;
+
+  // 오프닝 영상 제어 (호기심 자막 + 진행 바 + 부드러운 페이드 전환)
+  const OPENING_CAPTIONS = [
+    { at: 0, text: "평화로운 주말 오후, 엄빠가 잠시 외출했습니다..." },
+    { at: 2.5, text: "그런데... 조카들의 에너지가 폭발하기 시작했다?!" },
+    { at: 5.5, text: "엄빠가 돌아오기 전까지 거실을 무사히 지켜내세요!" }
+  ];
+  let openingClosed = false;
+
+  function finishOpening() {
+    if (openingClosed) return;
+    openingClosed = true;
+    try {
+      openingVideo.pause();
+    } catch (_) {
+      // 무시
+    }
+    overlayOpening.classList.add("fade-out");
+    setTimeout(() => {
+      overlayOpening.classList.add("hidden");
+      overlayOpening.classList.remove("fade-out");
+      overlayTitle.classList.remove("hidden");
+    }, 380);
+  }
+
+  function playOpening() {
+    openingClosed = false;
+    overlayTitle.classList.add("hidden");
+    overlayOpening.classList.remove("hidden", "fade-out");
+    openingProgressBar.style.width = "0%";
+    openingCaption.textContent = OPENING_CAPTIONS[0].text;
+    try {
+      openingVideo.currentTime = 0;
+      const p = openingVideo.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // 자동재생 차단 시 사용자가 터치해 넘어갈 수 있도록 대기
+        });
+      }
+    } catch (_) {
+      // 무시
+    }
+  }
+
+  openingVideo.addEventListener("timeupdate", () => {
+    const dur = openingVideo.duration || 1;
+    const cur = openingVideo.currentTime || 0;
+    openingProgressBar.style.width = `${Math.min(100, (cur / dur) * 100)}%`;
+    let cap = OPENING_CAPTIONS[0].text;
+    for (const item of OPENING_CAPTIONS) {
+      if (cur >= item.at) cap = item.text;
+    }
+    if (openingCaption.textContent !== cap) {
+      openingCaption.textContent = cap;
+    }
+  });
+
+  openingVideo.addEventListener("ended", finishOpening);
+  openingVideo.addEventListener("error", finishOpening);
+  btnSkipOpening.addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    finishOpening();
+  });
+  btnTapOpening.addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    finishOpening();
+  });
+  openingVideo.addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    finishOpening();
+  });
+  btnReplayOpening.addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    playOpening();
+  });
+
+  // 최초 진입 시 오프닝 자동 재생
+  playOpening();
 
   let lastTs = performance.now();
   function loop(ts) {
