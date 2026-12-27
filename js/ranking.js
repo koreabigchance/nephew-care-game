@@ -1,8 +1,8 @@
 // 닉네임 중복 검사 및 2종 순위표(최고 단계 TOP 10 / 최고 콤보 TOP 10) 관리 모듈
 // 클라우드 실시간 전체 유저 랭킹 연동 시 아래 SUPABASE_URL, SUPABASE_ANON_KEY만 입력하면 자동 전환됩니다.
 (() => {
-  const SUPABASE_URL = "";
-  const SUPABASE_ANON_KEY = "";
+  const SUPABASE_URL = "https://rgdftslxsptyzrpartep.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_tg4z9WOz3RYKanrTFj0c6w_Csn9XEta";
   const TABLE_NAME = "rankings";
   const LOCAL_KEY = "nephew_care_rankings_v1";
 
@@ -64,7 +64,6 @@
   async function cloudFetch(path, options = {}) {
     const headers = {
       apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
       "Content-Type": "application/json",
       ...(options.headers || {})
     };
@@ -83,7 +82,7 @@
     if (isCloudMode()) {
       try {
         const res = await cloudFetch(
-          `${TABLE_NAME}?nickname=ilike.${encodeURIComponent(nick)}&select=nickname&limit=1`
+          `${TABLE_NAME}?nickname_lower=eq.${encodeURIComponent(nick.toLowerCase())}&select=nickname&limit=1`
         );
         if (res.ok) {
           const rows = await res.json();
@@ -171,16 +170,33 @@
 
     if (isCloudMode()) {
       try {
-        await cloudFetch(`${TABLE_NAME}?nickname=eq.${encodeURIComponent(nick)}`, {
-          method: "PATCH",
-          headers: { Prefer: "return=minimal" },
-          body: JSON.stringify({
-            caretaker: caretaker || "uncle",
-            max_stage: maxStage || 0,
-            max_combo: maxCombo || 0,
-            updated_at: new Date().toISOString()
-          })
-        });
+        const patchRes = await cloudFetch(
+          `${TABLE_NAME}?nickname_lower=eq.${encodeURIComponent(nick.toLowerCase())}`,
+          {
+            method: "PATCH",
+            headers: { Prefer: "return=representation" },
+            body: JSON.stringify({
+              caretaker: caretaker || "uncle",
+              max_stage: maxStage || 0,
+              max_combo: maxCombo || 0
+            })
+          }
+        );
+        if (patchRes.ok) {
+          const updated = await patchRes.json();
+          if (!updated || updated.length === 0) {
+            await cloudFetch(TABLE_NAME, {
+              method: "POST",
+              headers: { Prefer: "return=minimal" },
+              body: JSON.stringify({
+                nickname: nick,
+                caretaker: caretaker || "uncle",
+                max_stage: maxStage || 0,
+                max_combo: maxCombo || 0
+              })
+            });
+          }
+        }
       } catch (_) {
         // 무시
       }
