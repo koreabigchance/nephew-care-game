@@ -1889,22 +1889,24 @@
   elStage.textContent = `${saveData.stage}단계`;
   elCoins.textContent = `${saveData.coins}원`;
 
-  // 오프닝 영상 제어 (무음 영상 파일에 전용 오프닝 BGM + 타이밍 효과음 연동)
+  // 오프닝 영상 제어 (오프닝에서는 비디오 자체 소리만 재생, 게임 BGM은 본편 시작 후 재생)
   const OPENING_CAPTIONS = [
     { at: 0, text: "평화로운 주말 오후, 엄빠가 잠시 외출했습니다..." },
     { at: 2.5, text: "그런데... 조카들의 에너지가 폭발하기 시작했다?!" },
     { at: 5.5, text: "엄빠가 돌아오기 전까지 거실을 무사히 지켜내세요!" }
   ];
   let openingClosed = false;
-  let openingSoundOn = true;
-  let openingAudioUnlocked = false;
+  let openingSoundWanted = true;
+  let openingSoundActive = false;
   let lastCaptionIdx = -1;
 
   const iconSoundOn = btnOpeningSound.querySelector(".icon-sound-on");
   const iconSoundOff = btnOpeningSound.querySelector(".icon-sound-off");
 
   function syncOpeningSoundBtn() {
-    if (!openingSoundOn) {
+    const isOn = !openingVideo.muted;
+    openingSoundActive = isOn;
+    if (!isOn) {
       btnOpeningSound.classList.remove("unmuted");
       iconSoundOn.classList.add("hidden");
       iconSoundOff.classList.remove("hidden");
@@ -1915,51 +1917,43 @@
     }
   }
 
-  function ensureVideoPlaying() {
-    openingVideo.muted = true;
-    openingVideo.playsInline = true;
-    if (openingVideo.paused && !openingClosed) {
-      openingVideo.play().catch(() => {});
-    }
-  }
-
-  function enableOpeningSound(fromUserGesture = false) {
-    if (!window.soundManager.enabled) return;
-    openingSoundOn = true;
-    syncOpeningSoundBtn();
-    window.soundManager.init();
-    ensureVideoPlaying();
-    const bgm = window.soundManager.bgmTracks.normal;
-    window.soundManager.desiredBgmKey = "normal";
-    window.soundManager.currentBgmKey = "normal";
-    const p = bgm.play();
+  function unmuteOpeningVideo() {
+    if (openingClosed) return;
+    openingSoundWanted = true;
+    openingVideo.muted = false;
+    openingVideo.volume = 1.0;
+    const p = openingVideo.play();
     if (p && typeof p.then === "function") {
       p.then(() => {
-        openingAudioUnlocked = true;
-        if (fromUserGesture) window.soundManager.playButtonClick();
+        syncOpeningSoundBtn();
       }).catch(() => {
-        // 브라우저 자동재생 정책으로 첫 터치까지 보류된 경우: UI는 켜짐 유지하고 첫 터치에 자동 해제
-        openingAudioUnlocked = false;
+        // 브라우저 정책으로 차단되면 무음으로 영상만 먼저 재생 유지
+        openingVideo.muted = true;
+        syncOpeningSoundBtn();
+        openingVideo.play().catch(() => {});
       });
     } else {
-      openingAudioUnlocked = true;
+      syncOpeningSoundBtn();
     }
   }
 
-  // 브라우저가 최초 로드 시 오디오를 보류한 경우, 사용자의 첫 입력 시 즉시 오프닝 소리 자동 시작
-  function unlockOpeningAudioOnce() {
-    if (!openingClosed && openingSoundOn && !openingAudioUnlocked) {
-      enableOpeningSound(false);
+  // 최초 진입 시 브라우저 정책으로 비디오 소리가 보류되었다면, 첫 터치/클릭 시 즉시 비디오 소리 켜기
+  function unlockOpeningVideoSoundOnce(e) {
+    if (openingClosed || !openingSoundWanted || !openingVideo.muted) return;
+    if (e && e.target && (e.target.closest("#btn-opening-sound") || e.target.closest("#btn-skip-opening"))) {
+      return;
     }
+    unmuteOpeningVideo();
   }
-  window.addEventListener("pointerdown", unlockOpeningAudioOnce, { passive: true });
-  window.addEventListener("keydown", unlockOpeningAudioOnce, { passive: true });
+  window.addEventListener("pointerdown", unlockOpeningVideoSoundOnce, { passive: true });
+  window.addEventListener("keydown", unlockOpeningVideoSoundOnce, { passive: true });
 
   function finishOpening() {
     if (openingClosed) return;
     openingClosed = true;
     try {
       openingVideo.pause();
+      openingVideo.muted = true;
     } catch (_) {
       // 무시
     }
@@ -1974,33 +1968,50 @@
   function playOpening(fromUserGesture = false) {
     openingClosed = false;
     lastCaptionIdx = 0;
+    // 오프닝 중에는 게임 BGM 완전 정지 (비디오 소리만 재생)
+    window.soundManager.stopBgm();
     overlayTitle.classList.add("hidden");
     overlayOpening.classList.remove("hidden", "fade-out");
     openingProgressBar.style.width = "0%";
     openingCaption.textContent = OPENING_CAPTIONS[0].text;
-    openingVideo.muted = true;
     openingVideo.playsInline = true;
+    openingVideo.volume = 1.0;
 
     try {
       openingVideo.currentTime = 0;
-      openingVideo.play().catch(() => {});
     } catch (_) {
       // 무시
     }
 
-    enableOpeningSound(fromUserGesture);
+    if (openingSoundWanted && window.soundManager.enabled) {
+      openingVideo.muted = false;
+      const p = openingVideo.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          syncOpeningSoundBtn();
+        }).catch(() => {
+          // 자동재생 정책으로 소리 포함 재생이 차단되면 음소거로 영상부터 즉시 자동 재생
+          openingVideo.muted = true;
+          syncOpeningSoundBtn();
+          openingVideo.play().catch(() => {});
+        });
+      } else {
+        syncOpeningSoundBtn();
+      }
+    } else {
+      openingVideo.muted = true;
+      syncOpeningSoundBtn();
+      openingVideo.play().catch(() => {});
+    }
   }
-
-  openingVideo.addEventListener("canplay", ensureVideoPlaying);
 
   btnOpeningSound.addEventListener("click", (e) => {
     e.stopPropagation();
-    ensureVideoPlaying();
-    if (!openingSoundOn) {
-      enableOpeningSound(true);
+    if (openingVideo.muted) {
+      unmuteOpeningVideo();
     } else {
-      openingSoundOn = false;
-      window.soundManager.pauseAllBgm(false);
+      openingSoundWanted = false;
+      openingVideo.muted = true;
       syncOpeningSoundBtn();
     }
   });
@@ -2016,14 +2027,6 @@
     if (idx !== lastCaptionIdx) {
       lastCaptionIdx = idx;
       openingCaption.textContent = OPENING_CAPTIONS[idx].text;
-      if (openingSoundOn && window.soundManager.enabled) {
-        if (idx === 1) {
-          window.soundManager.playToyThrow();
-          setTimeout(() => window.soundManager.playTickleGiggle(), 140);
-        } else if (idx === 2) {
-          window.soundManager.playGoldenHand();
-        }
-      }
     }
   });
 
@@ -2038,8 +2041,8 @@
     finishOpening();
   });
   openingVideo.addEventListener("click", () => {
-    if (!openingSoundOn) {
-      enableOpeningSound(true);
+    if (openingVideo.muted) {
+      unmuteOpeningVideo();
     } else {
       window.soundManager.playButtonClick();
       finishOpening();
@@ -2047,6 +2050,7 @@
   });
   btnReplayOpening.addEventListener("click", () => {
     window.soundManager.playButtonClick();
+    openingSoundWanted = true;
     playOpening(true);
   });
 
