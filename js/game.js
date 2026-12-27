@@ -38,6 +38,8 @@
       theme: "kitchen",
       duration: 40,
       nephews: ["minjun", "dohyun", "sia"],
+      hasPuppy: true,
+      hasBoss: false,
       actionInterval: 4.3,
       messRate: 0.98,
       maxSpills: 2,
@@ -45,35 +47,39 @@
       spillCooldown: 9.0,
       scribbleCooldown: 9.0,
       rewardBase: 260,
-      intro: "3단계 [주방 테마 오픈]: 시아 등장! 벽 낙서도 톡톡 지우세요!"
+      intro: "3단계 [주방]: 반려견 콩이 합류! 콩이를 지켜주고 함께 정리하세요!"
     },
     {
       stage: 4,
       theme: "kitchen",
       duration: 45,
       nephews: ["minjun", "dohyun", "sia"],
-      actionInterval: 3.7,
-      messRate: 1.08,
+      hasPuppy: true,
+      hasBoss: true,
+      actionInterval: 4.1,
+      messRate: 1.02,
       maxSpills: 2,
-      maxScribbles: 3,
-      spillCooldown: 8.5,
-      scribbleCooldown: 8.0,
-      rewardBase: 360,
-      intro: "4단계 [주방 대소동]: 보너스 수고비 증액! 황금손을 노리세요!"
+      maxScribbles: 2,
+      spillCooldown: 9.0,
+      scribbleCooldown: 8.5,
+      rewardBase: 380,
+      intro: "4단계 [보스전]: 개구쟁이 사촌 대장 '태풍이' 등장! 연타해 진정시키세요!"
     },
     {
       stage: 5,
       theme: "kidsroom",
       duration: 45,
       nephews: ["minjun", "dohyun", "sia"],
-      actionInterval: 3.4,
-      messRate: 1.12,
+      hasPuppy: true,
+      hasBoss: true,
+      actionInterval: 3.7,
+      messRate: 1.08,
       maxSpills: 3,
       maxScribbles: 3,
-      spillCooldown: 8.0,
-      scribbleCooldown: 7.5,
-      rewardBase: 440,
-      intro: "5단계 [아이방 오픈]: 명절 대환장 파티! 모든 이벤트 총출동!"
+      spillCooldown: 8.5,
+      scribbleCooldown: 8.0,
+      rewardBase: 460,
+      intro: "5단계 [아이방]: 콩이와 함께 태풍이 & 조카 대환장 파티를 막아내세요!"
     }
   ];
 
@@ -124,7 +130,9 @@
     { id: "golden1", name: "황금손 각성", desc: "8콤보 황금손 모드 1회 발동", stat: "golden", target: 1, reward: 80 },
     { id: "call1", name: "영상통화 통과", desc: "엄빠 영상통화 불시 점검 성공", stat: "calls", target: 1, reward: 80 },
     { id: "fight1", name: "평화주의자", desc: "조카 형제 싸움 화해시키기", stat: "fights", target: 1, reward: 80 },
-    { id: "tickle1", name: "간지럼 고수", desc: "황금 장난꾸러기 진정시키기", stat: "tickles", target: 1, reward: 80 }
+    { id: "tickle1", name: "간지럼 고수", desc: "황금 장난꾸러기 진정시키기", stat: "tickles", target: 1, reward: 80 },
+    { id: "puppy1", name: "콩이 수호자", desc: "조카로부터 반려견 콩이 구출하기", stat: "puppies", target: 1, reward: 80 },
+    { id: "boss1", name: "태풍이 제압", desc: "개구쟁이 보스 태풍이 진정시키기", stat: "bosses", target: 1, reward: 120 }
   ];
 
   const CARETAKERS = {
@@ -204,7 +212,7 @@
       upgrades: { mop: 0, magnet: 0, tv: 0 },
       costumes: [],
       equippedCostume: null,
-      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0 },
+      stats: { toys: 0, spills: 0, scribbles: 0, golden: 0, calls: 0, fights: 0, tickles: 0, puppies: 0, bosses: 0 },
       claimedCodex: []
     };
   }
@@ -278,6 +286,8 @@
     fightCooldown: 0,
     fight: { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] },
     tickleCooldown: 0,
+    puppy: { active: false, x: 90, y: 470, targetX: 90, targetY: 470, facing: 1, walkPhase: 0, fetchCooldown: 5, carryingToy: null, needRescue: false, rescueTimer: 0, rescueCooldown: 12, peaceBuff: 0 },
+    boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
     robot: { active: false, x: 225, y: 540, timer: 0 },
     toastTimer: 0,
     idSeq: 1
@@ -294,7 +304,9 @@
       theme: themes[(stageNum - 1) % themes.length],
       duration: 45 + Math.min(10, extra * 2),
       nephews: ["minjun", "dohyun", "sia"],
-      actionInterval: Math.max(2.5, 3.4 - extra * 0.15),
+      hasPuppy: true,
+      hasBoss: stageNum % 2 === 0,
+      actionInterval: Math.max(2.6, 3.6 - extra * 0.15),
       messRate: 1.12 + extra * 0.06,
       maxSpills: 3,
       maxScribbles: 3,
@@ -402,6 +414,36 @@
     state.fightCooldown = 9.0;
     state.fight = { active: false, x: 225, y: 390, tapsLeft: 4, pair: [] };
     state.tickleCooldown = 11.0;
+    state.puppy = {
+      active: Boolean(cfg.hasPuppy),
+      x: 92,
+      y: 485,
+      targetX: 140,
+      targetY: 460,
+      facing: 1,
+      walkPhase: 0,
+      fetchCooldown: 4.5,
+      carryingToy: null,
+      needRescue: false,
+      rescueTimer: 0,
+      rescueCooldown: 10.0,
+      peaceBuff: 0
+    };
+    state.boss = {
+      active: Boolean(cfg.hasBoss),
+      defeated: false,
+      x: 225,
+      y: 310,
+      targetX: 290,
+      targetY: 360,
+      walkPhase: 0,
+      hp: 12,
+      maxHp: 12,
+      actionTimer: 4.2,
+      hitFlash: 0,
+      stunTimer: 0,
+      hypeTimer: 0
+    };
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
@@ -446,6 +488,11 @@
     updateHud();
     showToast(cfg.intro, 3.0);
     window.soundManager.playBgm("normal", true);
+    if (cfg.hasBoss) {
+      setTimeout(() => window.soundManager.playBossAppear(), 250);
+    } else if (cfg.hasPuppy) {
+      setTimeout(() => window.soundManager.playPuppyBark(), 350);
+    }
   }
 
   function spawnToy(x, y, silent = false) {
@@ -736,6 +783,118 @@
       }
     }
 
+    // 4-2. 반려견 '콩이' AI (장난감 물어다 주기 + 울음 진정 + 꼬리 잡기 구출 미션)
+    if (state.puppy.active) {
+      const p = state.puppy;
+      if (p.peaceBuff > 0) p.peaceBuff = Math.max(0, p.peaceBuff - dt);
+      if (p.rescueCooldown > 0) p.rescueCooldown = Math.max(0, p.rescueCooldown - dt);
+      if (p.fetchCooldown > 0) p.fetchCooldown = Math.max(0, p.fetchCooldown - dt);
+
+      if (p.needRescue) {
+        p.rescueTimer -= dt;
+        if (p.rescueTimer <= 0) {
+          p.needRescue = false;
+          state.messGauge = Math.min(100, state.messGauge + 8);
+          state.shakeTimer = 0.2;
+          addFloatText(p.x, p.y - 26, "깨갱! +8%", "#e84c4c");
+          window.soundManager.playPuppyBark();
+        }
+      } else {
+        // 가끔 조카가 콩이 꼬리를 잡으려 함 (보호 미션 발생)
+        if (p.rescueCooldown <= 0 && !p.carryingToy && state.tvTimer <= 0 && Math.random() < 0.015) {
+          p.needRescue = true;
+          p.rescueTimer = 6.5;
+          p.rescueCooldown = 17.0;
+          showToast("콩이가 꼬리를 잡혔어요! 빠르게 터치해 구출하세요!", 2.4);
+          window.soundManager.playPuppyBark();
+        }
+
+        // 장난감 물어다 수납함에 넣기 도우미
+        if (p.carryingToy) {
+          p.targetX = state.toyBox.x - 16;
+          p.targetY = state.toyBox.y - 8;
+          if (Math.hypot(p.targetX - p.x, p.targetY - p.y) < 22) {
+            p.carryingToy = null;
+            p.fetchCooldown = 6.5;
+            addStat("toys", 1);
+            state.messGauge = Math.max(0, state.messGauge - 4);
+            addParticles(state.toyBox.x, state.toyBox.y - 10, "#ffd24c", 6);
+            addFloatText(p.x, p.y - 26, "멍! 정리 도왔어요!", "#218c74");
+            window.soundManager.playToyBoxDrop();
+          }
+        } else if (p.fetchCooldown <= 0 && state.toys.length > 0) {
+          const t = state.toys[0];
+          p.targetX = t.x;
+          p.targetY = t.y;
+          if (Math.hypot(t.x - p.x, t.y - p.y) < 20) {
+            state.toys = state.toys.filter((item) => item !== t);
+            p.carryingToy = t;
+            window.soundManager.playPuppyBark();
+          }
+        } else {
+          // 우는 조카가 있으면 옆에서 달래주기
+          const cryingNephew = state.nephews.find((n) => n.isCrying);
+          if (cryingNephew) {
+            p.targetX = cryingNephew.x - 28;
+            p.targetY = cryingNephew.y + 18;
+            state.cryGauge = Math.max(0, state.cryGauge - 1.6 * dt);
+          } else if (Math.hypot(p.targetX - p.x, p.targetY - p.y) < 10) {
+            p.targetX = 65 + Math.random() * 250;
+            p.targetY = 310 + Math.random() * 210;
+          }
+        }
+
+        const pdx = p.targetX - p.x;
+        const pdy = p.targetY - p.y;
+        const pdist = Math.hypot(pdx, pdy);
+        if (pdist > 4) {
+          p.facing = pdx >= 0 ? 1 : -1;
+          p.walkPhase += dt * 13;
+          p.x += (pdx / pdist) * 95 * dt;
+          p.y += (pdy / pdist) * 95 * dt;
+        }
+      }
+    }
+
+    // 4-3. 개구쟁이 보스 '태풍이' AI (장난감 3연발 폭격 & 동생 선동)
+    if (state.boss.active && !state.boss.defeated) {
+      const b = state.boss;
+      if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
+      if (b.stunTimer > 0) b.stunTimer = Math.max(0, b.stunTimer - dt);
+      if (b.hypeTimer > 0) b.hypeTimer = Math.max(0, b.hypeTimer - dt);
+
+      if (b.stunTimer <= 0) {
+        const bdx = b.targetX - b.x;
+        const bdy = b.targetY - b.y;
+        const bdist = Math.hypot(bdx, bdy);
+        if (bdist > 8) {
+          b.walkPhase += dt * 13;
+          b.x += (bdx / bdist) * 108 * dt;
+          b.y += (bdy / bdist) * 108 * dt;
+        } else {
+          b.targetX = 75 + Math.random() * 260;
+          b.targetY = 275 + Math.random() * 200;
+        }
+
+        b.actionTimer -= dt;
+        if (b.actionTimer <= 0) {
+          b.actionTimer = 5.8;
+          if (Math.random() < 0.65) {
+            // 패턴 1: 장난감 3연발 부채꼴 폭격!
+            [-42, 0, 42].forEach((ox) => {
+              spawnToy(b.x + ox, b.y + 30 + (Math.random() * 26 - 13));
+            });
+            addFloatText(b.x, b.y - 54, "태풍이: 장난감 3연발이다~!", "#e63946");
+          } else {
+            // 패턴 2: 동생 선동!
+            b.hypeTimer = 4.0;
+            addFloatText(b.x, b.y - 54, "동생들아 다 같이 놀자!!", "#ff6b35");
+            window.soundManager.playBossAppear();
+          }
+        }
+      }
+    }
+
     // 조카 AI 업데이트
     let cryingCount = state.fight.active ? 1.4 : 0;
     state.nephews.forEach((n, idx) => {
@@ -831,7 +990,7 @@
         }
       }
 
-      n.actionTimer -= dt;
+      n.actionTimer -= dt * (state.boss.active && !state.boss.defeated && state.boss.hypeTimer > 0 ? 1.55 : state.puppy.active && state.puppy.peaceBuff > 0 ? 0.45 : 1.0);
       if (n.actionTimer <= 0) {
         n.actionTimer = state.stageConfig.actionInterval * (0.88 + Math.random() * 0.35);
         triggerNephewAction(n);
@@ -978,6 +1137,58 @@
     state.pointer.y = pos.y;
     state.pointer.lastX = pos.x;
     state.pointer.lastY = pos.y;
+
+    // 0-0. 반려견 '콩이' 구출 터치!
+    if (state.puppy.active && state.puppy.needRescue) {
+      const p = state.puppy;
+      if (
+        Math.hypot(pos.x - p.x, pos.y - p.y) < 52 ||
+        (Math.abs(pos.x - p.x) < 52 && Math.abs(pos.y - (p.y - 48)) < 26)
+      ) {
+        p.needRescue = false;
+        p.peaceBuff = 5.0;
+        state.cryGauge = Math.max(0, state.cryGauge - 15);
+        addStat("puppies", 1);
+        awardInstantCoins(50, p.x, p.y - 42);
+        addParticles(p.x, p.y, "#ff8fab", 12);
+        addFloatText(p.x, p.y - 24, "고마워 멍! 5초 평화 버프!", "#218c74");
+        registerCombo(p.x, p.y);
+        window.soundManager.playPuppyBark();
+        return;
+      }
+    }
+
+    // 0-0b. 개구쟁이 보스 '태풍이' 연타 진정 제지!
+    if (state.boss.active && !state.boss.defeated) {
+      const b = state.boss;
+      if (
+        Math.hypot(pos.x - b.x, pos.y - (b.y - 6)) < 56 ||
+        (Math.abs(pos.x - b.x) < 56 && Math.abs(pos.y - (b.y - 72)) < 28)
+      ) {
+        const dmg = b.stunTimer > 0 || state.goldenHandTimer > 0 ? 2 : 1;
+        b.hp = Math.max(0, b.hp - dmg);
+        b.hitFlash = 0.22;
+        addParticles(b.x, b.y - 16, "#ffd24c", 8);
+        window.soundManager.playBossHit();
+
+        if (b.hp <= 0) {
+          b.defeated = true;
+          b.x = 68;
+          b.y = 256;
+          addStat("bosses", 1);
+          awardInstantCoins(250, 225, 240);
+          state.messGauge = Math.max(0, state.messGauge - 25);
+          state.cryGauge = Math.max(0, state.cryGauge - 25);
+          addParticles(225, 290, "#ffd24c", 24);
+          showToast("보스 태풍이 항복! 대박 수고비 +250원!", 2.8);
+          registerCombo(b.x, b.y);
+          window.soundManager.playBossDefeat();
+        } else {
+          addFloatText(b.x, b.y - 48, dmg > 1 ? "꿀밤 2배! 진정해!" : "꿀밤! 진정해!", "#e63946");
+        }
+        return;
+      }
+    }
 
     // 0. 조카 형제 싸움 화해 터치!
     if (state.fight.active) {
@@ -1258,7 +1469,12 @@
     state.tvCooldown = 13;
     state.fight.active = false;
     state.fight.pair = [];
-    showToast("몽글삐약 TV 방영! 조카들이 앉아서 신나게 시청합니다!", 2.4);
+    if (state.boss.active && !state.boss.defeated) {
+      state.boss.stunTimer = 3.2;
+      showToast("만화 틀기 성공! 태풍이가 멍때리는 3초간 2배 연타 찬스!", 2.5);
+    } else {
+      showToast("몽글삐약 TV 방영! 조카들이 앉아서 신나게 시청합니다!", 2.4);
+    }
     window.soundManager.playTvOn();
     updateHud();
   });
