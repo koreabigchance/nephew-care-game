@@ -620,6 +620,8 @@
         isCrying: false,
         dangerTimer: 0,
         dangerKind: null,
+        dangerTouched: false,
+        dangerTickTimer: 0,
         tickleTimer: 0,
         tickleLeft: 0,
         watchingTv: false,
@@ -777,6 +779,8 @@
       n.targetX = dp.x;
       n.targetY = dp.y;
       n.dangerKind = dp.kind;
+      n.dangerTouched = false;
+      n.dangerTickTimer = 0;
       n.dangerTimer = Math.max(5.5, 7.6 - Math.max(0, stageNum - 3) * 0.22);
       showToast(`${n.name}: ${dp.label} 빨리 눌러 막으세요!`, 2.2);
       if (dp.kind === "outlet" || dp.kind === "computer") window.soundManager.playDangerElectric();
@@ -1168,9 +1172,27 @@
       }
 
       if (n.dangerTimer > 0) {
-        // 위험 행동 진행 중 종류별로 실시간 난장판 / 울음 게이지 상승!
         const dpInfo = DANGER_POINTS.find((d) => d.kind === n.dangerKind);
         if (dpInfo) {
+          // 위험 물건에 도달해 실제로 만지는 순간 즉각 +6% 및 1.2초마다 +4% 난장판 상승!
+          if (Math.hypot(dpInfo.x - n.x, dpInfo.y - n.y) < 34) {
+            if (!n.dangerTouched) {
+              n.dangerTouched = true;
+              n.dangerTickTimer = 1.2;
+              state.messGauge = Math.min(100, state.messGauge + 6);
+              state.shakeTimer = 0.14;
+              addParticles(dpInfo.x, dpInfo.y - 16, "#e84c4c", 7);
+              addFloatText(n.x, n.y - 44, "위험물 만짐! 난장판 +6%", "#d9382e");
+            } else {
+              n.dangerTickTimer -= dt;
+              if (n.dangerTickTimer <= 0) {
+                n.dangerTickTimer = 1.2;
+                state.messGauge = Math.min(100, state.messGauge + 4);
+                addParticles(dpInfo.x, dpInfo.y - 14, "#ff7b6b", 5);
+                addFloatText(n.x, n.y - 40, "난장판 +4%", "#d9382e");
+              }
+            }
+          }
           state.messGauge = Math.min(100, state.messGauge + dpInfo.messPerSec * dt);
           state.cryGauge = Math.min(100, state.cryGauge + dpInfo.cryPerSec * dt);
         }
@@ -1184,6 +1206,7 @@
           addParticles(n.x, n.y, "#e84c4c", 12);
           window.soundManager.playAccident();
           n.dangerKind = null;
+          n.dangerTouched = false;
           n.targetX = 185;
           n.targetY = 380;
         }
@@ -1460,6 +1483,7 @@
       if (n.dangerTimer > 0 && (hitBody || hitBanner)) {
         n.dangerTimer = 0;
         n.dangerKind = null;
+        n.dangerTouched = false;
         n.x = 190 + (Math.random() * 60 - 30);
         n.y = 380;
         n.targetX = n.x;
