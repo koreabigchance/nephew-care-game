@@ -793,3 +793,49 @@ html, body {
   border-color: #e09a8f;
   background: linear-gradient(180deg, #fff5f3 0%, #fce1dc 100%);
 }
+
+/* 상점 / 코스튬 / 도감 탭 */
+.shop-modal-card {
+  max-width: 390px;
+  padding: 18px 15px 16px;
+}
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 10px 0 10px;
+}
+
+.shop-tab {
+  padding: 7px 4px;
+  border-radius: 10px;
+  border: 2px solid #d5ba99;
+  background: #f5e9d6;
+  color: var(--text-sub);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.shop-tab.active {
+  background: linear-gradient(180deg, #ffe799 0%, #f2b84b 100%);
+  border-color: #9e6e24;
+  color: #4a2e08;
+}
+
+.shop-list {
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.buy-btn.equipped {
+  background: linear-gradient(180deg, #ffbe5c 0%, #e0962b 100%);
+  border-color: #9e6214;
+}
+
+.buy-btn.claim-btn {
+  background: linear-gradient(180deg, #ff8d76 0%, #eb664d 100%);
+  border-color: #b8422d;
+}
