@@ -85,6 +85,11 @@ class GameRenderer {
       this.drawToy(ctx, t, false);
     });
 
+    // 황금손 원터치로 수납함으로 날아가는 장난감
+    if (state.flyingToys) {
+      state.flyingToys.forEach((ft) => this.drawToy(ctx, ft, true));
+    }
+
     // 로봇청소기
     if (state.robot.active) {
       this.drawRobotVacuum(ctx, state.robot, time);
@@ -92,7 +97,12 @@ class GameRenderer {
 
     // 조카들 (Y좌표 정렬로 원근감 유지)
     const sortedNephews = [...state.nephews].sort((a, b) => a.y - b.y);
-    sortedNephews.forEach((n) => this.drawNephew(ctx, n, time));
+    sortedNephews.forEach((n) => this.drawNephew(ctx, n, time, state.equippedCostume));
+
+    // 돌발 이벤트: 조카 형제 싸움 번개 & 화해 유도 UI
+    if (state.fight && state.fight.active) {
+      this.drawFightOverlay(ctx, state.fight, time);
+    }
 
     // 드래그 중인 아이템
     if (state.dragItem) {
@@ -107,10 +117,184 @@ class GameRenderer {
     state.particles.forEach((p) => this.drawParticle(ctx, p));
     state.floatTexts.forEach((ft) => this.drawFloatText(ctx, ft));
 
+    // 연속 콤보 뱃지 & 황금손 모드 연출
+    if (state.running && state.combo >= 2) {
+      this.drawComboBadge(ctx, state, time);
+    }
+    if (state.running && state.goldenHandTimer > 0) {
+      this.drawGoldenHandOverlay(ctx, W, H, state, time);
+    }
+
+    // 돌발 이벤트: 엄빠 영상통화 불시 점검 위젯
+    if (state.running && state.videoCall && state.videoCall.active) {
+      this.drawVideoCallWidget(ctx, state, time);
+    }
+
     // 귀가 15초 전 빨간색 긴급 피버타임 연출
     if (state.running && state.timeLeft <= 15) {
       this.drawUrgentFever(ctx, W, H, state, time);
     }
+    ctx.restore();
+  }
+
+  // 연속 콤보 뱃지
+  drawComboBadge(ctx, state, time) {
+    ctx.save();
+    const scale = 1 + Math.sin(time * 12) * 0.04;
+    ctx.translate(64, 52);
+    ctx.scale(scale, scale);
+
+    ctx.fillStyle = state.goldenHandTimer > 0 ? "#ffb800" : "#ff7b54";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    this.roundRect(ctx, -50, -16, 100, 32, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 13px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${state.combo} 콤보!`, 0, 2);
+
+    // 콤보 유지 게이지
+    const ratio = Math.max(0, Math.min(1, state.comboTimer / 5.0));
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.fillRect(-34, 8, 68, 4);
+    ctx.fillStyle = "#fff59d";
+    ctx.fillRect(-34, 8, 68 * ratio, 4);
+    ctx.restore();
+  }
+
+  // 8콤보 황금손 원터치 싹쓸이 모드 테두리 & 배너
+  drawGoldenHandOverlay(ctx, W, H, state, time) {
+    ctx.save();
+    const pulse = 0.5 + 0.5 * Math.sin(time * 10);
+    ctx.strokeStyle = `rgba(255, 200, 36, ${0.55 + pulse * 0.45})`;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+
+    const sec = Math.ceil(state.goldenHandTimer);
+    ctx.translate(W / 2, state.timeLeft <= 15 ? 54 : 22);
+    ctx.fillStyle = "rgba(242, 168, 24, 0.95)";
+    ctx.strokeStyle = "#fff9d6";
+    ctx.lineWidth = 2.4;
+    this.roundRect(ctx, -124, -13, 248, 26, 13);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#4a2800";
+    ctx.font = "900 11.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`황금손 발동! 원터치 싹쓸이! (${sec}초)`, 0, 4);
+    ctx.restore();
+  }
+
+  // 돌발 이벤트: 엄빠 영상통화 불시 점검 스마트폰 위젯
+  drawVideoCallWidget(ctx, state, time) {
+    const vc = state.videoCall;
+    const isSafe = state.messGauge <= vc.targetMess;
+    ctx.save();
+    const shake = Math.sin(time * 22) * (vc.timer > vc.maxTimer - 1.2 ? 3 : 0.6);
+    ctx.translate(362 + shake, 88);
+
+    // 스마트폰 프레임
+    ctx.fillStyle = "#3a3532";
+    ctx.strokeStyle = isSafe ? "#53b89a" : "#ff6b6b";
+    ctx.lineWidth = 3;
+    this.roundRect(ctx, -74, -44, 148, 88, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    // 화면 내부
+    ctx.fillStyle = "#fff8ec";
+    this.roundRect(ctx, -68, -38, 136, 76, 10);
+    ctx.fill();
+
+    // 상단 상태바
+    ctx.fillStyle = isSafe ? "#48ad8f" : "#e84c4c";
+    this.roundRect(ctx, -68, -38, 136, 20, 8);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`엄빠 영상통화! (${Math.ceil(vc.timer)}초)`, 0, -24);
+
+    // 엄빠 미니 아이콘
+    ctx.fillStyle = "#ffe0c2";
+    ctx.strokeStyle = "#5a3e28";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(-44, 2, 11, 0, Math.PI * 2);
+    ctx.arc(-26, 4, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#4a3222";
+    ctx.beginPath();
+    ctx.arc(-44, -3, 10, Math.PI, Math.PI * 2);
+    ctx.arc(-26, -1, 9, Math.PI, Math.PI * 2);
+    ctx.fill();
+
+    // 미션 문구
+    ctx.fillStyle = "#4d3522";
+    ctx.font = "900 10.5px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`난장판 ${vc.targetMess}% 이하!`, -10, -2);
+    ctx.fillStyle = isSafe ? "#1f7a5f" : "#d9382e";
+    ctx.font = "900 11px sans-serif";
+    ctx.fillText(isSafe ? "통과 중! 유지!" : "빨리 치우세요!", -10, 14);
+
+    // 남은 시간 바
+    const ratio = Math.max(0, vc.timer / vc.maxTimer);
+    ctx.fillStyle = "#e6d8c5";
+    ctx.fillRect(-60, 26, 120, 6);
+    ctx.fillStyle = isSafe ? "#53b89a" : "#e84c4c";
+    ctx.fillRect(-60, 26, 120 * ratio, 6);
+    ctx.restore();
+  }
+
+  // 돌발 이벤트: 조카 형제 싸움 번개 & 화해 버튼
+  drawFightOverlay(ctx, fight, time) {
+    ctx.save();
+    ctx.translate(fight.x, fight.y);
+
+    // 번개 스파크 & 흙먼지 구름
+    const pulse = 1 + Math.sin(time * 20) * 0.1;
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = "rgba(255, 235, 180, 0.72)";
+    ctx.strokeStyle = "#e84c4c";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(-16, 4, 20, 0, Math.PI * 2);
+    ctx.arc(16, 4, 20, 0, Math.PI * 2);
+    ctx.arc(0, -8, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 노란 번개
+    ctx.strokeStyle = "#ff9f1a";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -28);
+    ctx.lineTo(-9, -6);
+    ctx.lineTo(5, -6);
+    ctx.lineTo(-4, 16);
+    ctx.stroke();
+
+    // 상단 화해 유도 버튼
+    ctx.fillStyle = "#7c4dff";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    this.roundRect(ctx, -64, -68, 128, 32, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff59d";
+    ctx.font = "900 10px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("형제 싸움 발생!", 0, -55);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 11.5px sans-serif";
+    ctx.fillText(`${fight.tapsLeft}번 터치해 화해!`, 0, -41);
     ctx.restore();
   }
 
@@ -272,21 +456,57 @@ class GameRenderer {
     ctx.restore();
   }
 
-  // 참고 이미지 스타일 동화풍 거실 배경 일러스트
+  // 참고 이미지 스타일 동화풍 배경 일러스트 (테마 3종: 거실 / 주방 / 아이방)
   drawLivingRoom(ctx, W, H, state, time) {
+    const theme = (state.stageConfig && state.stageConfig.theme) || "living";
     const outletDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "outlet");
     const plantDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "plant");
 
-    // 1. 벽면 (은은한 크림 스트라이프 + 그라데이션)
+    // 1. 벽면 (테마별 색상 및 패턴 분기)
     const wallGrad = ctx.createLinearGradient(0, 0, 0, 206);
-    wallGrad.addColorStop(0, "#f9eed8");
-    wallGrad.addColorStop(1, "#f2e1c3");
+    if (theme === "kitchen") {
+      wallGrad.addColorStop(0, "#e6f7f2");
+      wallGrad.addColorStop(1, "#d1efe6");
+    } else if (theme === "kidsroom") {
+      wallGrad.addColorStop(0, "#f2ebff");
+      wallGrad.addColorStop(1, "#e5dcf9");
+    } else {
+      wallGrad.addColorStop(0, "#f9eed8");
+      wallGrad.addColorStop(1, "#f2e1c3");
+    }
     ctx.fillStyle = wallGrad;
     ctx.fillRect(0, 0, W, 206);
 
-    ctx.fillStyle = "rgba(255, 252, 245, 0.42)";
-    for (let x = 0; x < W; x += 26) {
-      ctx.fillRect(x, 0, 11, 206);
+    if (theme === "kitchen") {
+      // 주방 민트 정사각 타일 패턴
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+      ctx.lineWidth = 1.5;
+      for (let x = 0; x < W; x += 28) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 194);
+        ctx.stroke();
+      }
+      for (let y = 0; y < 194; y += 28) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(W, y);
+        ctx.stroke();
+      }
+    } else if (theme === "kidsroom") {
+      // 아이방 파스텔 별빛 패턴
+      ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+      for (let y = 26; y < 185; y += 44) {
+        for (let x = 28; x < W; x += 56) {
+          this.drawStar(ctx, x + ((y % 88) ? 20 : 0), y, 5, 5, 2.2);
+          ctx.fill();
+        }
+      }
+    } else {
+      ctx.fillStyle = "rgba(255, 252, 245, 0.42)";
+      for (let x = 0; x < W; x += 26) {
+        ctx.fillRect(x, 0, 11, 206);
+      }
     }
 
     // 몰딩 & 걸레받이
@@ -584,36 +804,83 @@ class GameRenderer {
       ctx.fill();
     }
 
-    // 7. 아이보리 패브릭 소파 + 노랑 쿠션
-    ctx.fillStyle = "rgba(90, 56, 28, 0.18)";
-    ctx.beginPath();
-    ctx.ellipse(76, 238, 56, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
+    // 7. 테마별 왼쪽 가구 (거실: 소파 / 주방: 민트 냉장고 / 아이방: 아기 책장)
+    if (theme === "kitchen") {
+      ctx.fillStyle = "rgba(90, 56, 28, 0.16)";
+      ctx.beginPath();
+      ctx.ellipse(66, 238, 44, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#e6f9f4";
+      ctx.strokeStyle = "#5c9e8d";
+      ctx.lineWidth = 2.2;
+      this.roundRect(ctx, 26, 114, 78, 122, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(26, 178);
+      ctx.lineTo(104, 178);
+      ctx.stroke();
+      // 냉장고 손잡이 & 귀여운 자석
+      ctx.fillStyle = "#80bfb0";
+      this.roundRect(ctx, 90, 146, 5, 22, 2);
+      ctx.fill();
+      this.roundRect(ctx, 90, 188, 5, 22, 2);
+      ctx.fill();
+      ctx.fillStyle = "#ff7b6b";
+      ctx.beginPath();
+      ctx.arc(46, 142, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd24c";
+      ctx.fillRect(58, 136, 14, 14);
+    } else if (theme === "kidsroom") {
+      ctx.fillStyle = "#f2c894";
+      ctx.strokeStyle = "#8a5e32";
+      ctx.lineWidth = 2.2;
+      this.roundRect(ctx, 22, 138, 96, 98, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff6e6";
+      ctx.fillRect(30, 148, 80, 26);
+      ctx.fillRect(30, 182, 80, 26);
+      // 책장 속 알록달록 동화책
+      ["#ff7b6b", "#54a0ff", "#ffd24c", "#5bc4a8", "#a29bfe"].forEach((c, idx) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(34 + idx * 14, 152, 11, 22);
+      });
+      ctx.fillStyle = "#f7a8b8";
+      ctx.fillRect(36, 188, 30, 20);
+      ctx.fillStyle = "#98d8c8";
+      ctx.fillRect(72, 188, 30, 20);
+    } else {
+      ctx.fillStyle = "rgba(90, 56, 28, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(76, 238, 56, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
 
-    const sofaGrad = ctx.createLinearGradient(20, 162, 20, 234);
-    sofaGrad.addColorStop(0, "#fff8ec");
-    sofaGrad.addColorStop(1, "#e8d7be");
-    ctx.fillStyle = sofaGrad;
-    ctx.strokeStyle = "#a68a6d";
-    ctx.lineWidth = 2.2;
-    this.roundRect(ctx, 20, 164, 112, 70, 16);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#fffdf7";
-    this.roundRect(ctx, 30, 190, 92, 34, 10);
-    ctx.fill();
-    ctx.stroke();
-    // 노랑 쿠션
-    ctx.save();
-    ctx.translate(49, 184);
-    ctx.rotate(-0.14);
-    ctx.fillStyle = "#f8cf65";
-    ctx.strokeStyle = "#c9962c";
-    ctx.lineWidth = 1.8;
-    this.roundRect(ctx, -14, -12, 28, 24, 6);
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+      const sofaGrad = ctx.createLinearGradient(20, 162, 20, 234);
+      sofaGrad.addColorStop(0, "#fff8ec");
+      sofaGrad.addColorStop(1, "#e8d7be");
+      ctx.fillStyle = sofaGrad;
+      ctx.strokeStyle = "#a68a6d";
+      ctx.lineWidth = 2.2;
+      this.roundRect(ctx, 20, 164, 112, 70, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fffdf7";
+      this.roundRect(ctx, 30, 190, 92, 34, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(49, 184);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = "#f8cf65";
+      ctx.strokeStyle = "#c9962c";
+      ctx.lineWidth = 1.8;
+      this.roundRect(ctx, -14, -12, 28, 24, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 8. 위험 구역 1: 벽 콘센트 + 전선 (위험 시 전기 스파크!)
     ctx.save();
@@ -1166,8 +1433,8 @@ class GameRenderer {
     ctx.restore();
   }
 
-  // 조카 캐릭터 (걷기 뒤뚱뒤뚱 모션 + TV 시청 앉기/흔들기 모션 + 위험 제지 유도 UI)
-  drawNephew(ctx, n, time) {
+  // 조카 캐릭터 (걷기 모션 + TV 시청 모션 + 코스튬 + 황금 간지럼 보스 + 위험 제지)
+  drawNephew(ctx, n, time, equippedCostume) {
     ctx.save();
     const isSittingTv = n.watchingTv && n.tvArrived;
     const isWalking = n.isMoving && !isSittingTv;
@@ -1184,6 +1451,22 @@ class GameRenderer {
       : isWalking
       ? walkSin * 0.095
       : 0;
+
+    // 황금 장난꾸러기(간지럽히기 보스) 반짝 오라
+    if (n.tickleTimer > 0) {
+      const gScale = 1 + Math.sin(time * 16) * 0.12;
+      ctx.save();
+      ctx.translate(n.x, n.y + 6);
+      ctx.scale(gScale, gScale);
+      ctx.strokeStyle = "#ffb800";
+      ctx.fillStyle = "rgba(255, 215, 64, 0.25)";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (n.dangerTimer > 0) {
       const ringScale = 1 + Math.sin(time * 14) * 0.12;
@@ -1626,7 +1909,34 @@ class GameRenderer {
       ctx.stroke();
     }
 
+    // 6-2. 장착된 조카 코스튬 렌더링!
+    if (equippedCostume) {
+      this.drawNephewCostume(ctx, equippedCostume);
+    }
+
     ctx.rotate(-waddleTilt);
+
+    // 황금 장난꾸러기 간지럽히기 유도 버튼
+    if (n.tickleTimer > 0) {
+      ctx.save();
+      const pulse = 1 + Math.sin(time * 14) * 0.07;
+      ctx.translate(0, -76);
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = "#ffb300";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2.6;
+      this.roundRect(ctx, -54, -22, 108, 32, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#5c3400";
+      ctx.font = "900 10px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("황금 폭주 보너스!", 0, -9);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 11.5px sans-serif";
+      ctx.fillText(`${n.tickleLeft}번 간지럽히기!`, 0, 5);
+      ctx.restore();
+    }
 
     if (isSittingTv) {
       const ny = -50 - ((time * 20 + n.id * 12) % 16);
@@ -1706,6 +2016,80 @@ class GameRenderer {
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  // 조카 코스튬 (공룡 모자, 토끼 머리띠, 황금 왕관, 별빛 선글라스)
+  drawNephewCostume(ctx, costume) {
+    ctx.save();
+    ctx.strokeStyle = "#4a3222";
+    ctx.lineWidth = 1.8;
+
+    if (costume === "dino") {
+      ctx.fillStyle = "#5bc47d";
+      ctx.beginPath();
+      ctx.arc(0, -28, 17, Math.PI, Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd24c";
+      [[-10, -43], [0, -48], [10, -43]].forEach(([sx, sy]) => {
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, sy + 7);
+        ctx.lineTo(sx, sy);
+        ctx.lineTo(sx + 4, sy + 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    } else if (costume === "bunny") {
+      [-9, 9].forEach((bx, idx) => {
+        ctx.save();
+        ctx.translate(bx, -46);
+        ctx.rotate(idx === 0 ? -0.18 : 0.18);
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5.5, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ff9eb5";
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 2.8, 8.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    } else if (costume === "crown") {
+      ctx.fillStyle = "#ffd24c";
+      ctx.beginPath();
+      ctx.moveTo(-13, -36);
+      ctx.lineTo(-15, -50);
+      ctx.lineTo(-5, -43);
+      ctx.lineTo(0, -54);
+      ctx.lineTo(5, -43);
+      ctx.lineTo(15, -50);
+      ctx.lineTo(13, -36);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ef5350";
+      ctx.beginPath();
+      ctx.arc(0, -42, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (costume === "shades") {
+      ctx.fillStyle = "#2f2a28";
+      ctx.strokeStyle = "#ffd24c";
+      ctx.lineWidth = 2;
+      this.roundRect(ctx, -17, -19, 14, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+      this.roundRect(ctx, 3, -19, 14, 10, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-3, -15);
+      ctx.lineTo(3, -15);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
