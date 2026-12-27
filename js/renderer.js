@@ -2603,7 +2603,9 @@ class GameRenderer {
           ctx.fillRect(-4, 2 - footLift * 0.4, 8, 4);
         }
 
-        if (n.key === "minjun") {
+        if (equippedCostumes && equippedCostumes.shoes) {
+          this.drawNephewShoe(ctx, equippedCostumes.shoes, footLift, time, idx);
+        } else if (n.key === "minjun") {
           ctx.fillStyle = "#ffffff";
           ctx.fillRect(-5, 7 - footLift * 0.6, 10, 4);
           ctx.fillStyle = "#df4b40";
@@ -2680,11 +2682,13 @@ class GameRenderer {
       ctx.restore();
     });
 
-    // 3. 몸통 의상
+    // 3. 몸통 의상 (한벌옷 착용 시 우선 렌더링)
     ctx.strokeStyle = outline;
     ctx.lineWidth = 2;
 
-    if (n.key === "minjun") {
+    if (equippedCostumes && equippedCostumes.outfit) {
+      this.drawNephewOutfitBody(ctx, equippedCostumes.outfit, time);
+    } else if (n.key === "minjun") {
       ctx.fillStyle = "#ffffff";
       this.roundRect(ctx, -16, -1, 32, 24, 9);
       ctx.fill();
@@ -2981,8 +2985,9 @@ class GameRenderer {
       ctx.stroke();
     }
 
-    // 6-2. 목/얼굴/머리 부위 코스튬 (부위별 겹쳐 착용 가능!)
+    // 6-2. 한벌옷(후드/헬멧) & 목/얼굴/머리 부위 코스튬 (부위별 겹쳐 착용 가능!)
     if (equippedCostumes) {
+      if (equippedCostumes.outfit) this.drawNephewOutfitHead(ctx, equippedCostumes.outfit, time);
       if (equippedCostumes.neck) this.drawNephewCostumeSlot(ctx, "neck", equippedCostumes.neck, time);
       if (equippedCostumes.face) this.drawNephewCostumeSlot(ctx, "face", equippedCostumes.face, time);
       if (equippedCostumes.head) this.drawNephewCostumeSlot(ctx, "head", equippedCostumes.head, time);
@@ -3097,6 +3102,266 @@ class GameRenderer {
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  // 신발 코스튬 4종 렌더러 (걷는 발 모션에 연동)
+  drawNephewShoe(ctx, shoe, footLift, time, idx) {
+    const fy = 10 - footLift * 0.7;
+    ctx.save();
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = "#4a3222";
+
+    if (shoe === "rain_boots") {
+      // 노랑 오리 장화
+      ctx.fillStyle = "#ffd43b";
+      this.roundRect(ctx, -6.5, fy - 5, 13, 13, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ff922b";
+      ctx.beginPath();
+      ctx.ellipse(0, fy + 5.5, 5, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (shoe === "bunny_slippers") {
+      // 분홍 토끼 실내화
+      ctx.fillStyle = "#ffadd2";
+      this.roundRect(ctx, -7.5, fy - 1, 15, 9, 4.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(-3, fy - 4, 2.2, 4.5, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(3, fy - 4, 2.2, 4.5, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else if (shoe === "led_sneakers") {
+      // 반짝이 LED 운동화
+      ctx.fillStyle = "#ffffff";
+      this.roundRect(ctx, -7.5, fy - 1, 15, 9, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#4dabf7";
+      ctx.fillRect(-5, fy + 1, 10, 3);
+      const ledColors = ["#ff6b6b", "#ffd43b", "#51cf66", "#cc5de8"];
+      ctx.fillStyle = ledColors[Math.floor(time * 8 + idx) % ledColors.length];
+      ctx.fillRect(-6, fy + 5.5, 12, 2.6);
+    } else if (shoe === "rocket_boots") {
+      // 로켓 부스터 부츠
+      ctx.fillStyle = "#ced4da";
+      this.roundRect(ctx, -7, fy - 4, 14, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ff5252";
+      ctx.fillRect(-6, fy - 2, 12, 4);
+      // 부스터 불꽃
+      const flameH = 4 + Math.abs(Math.sin(time * 24 + idx)) * 5;
+      ctx.fillStyle = "#ff922b";
+      ctx.beginPath();
+      ctx.moveTo(-4, fy + 8);
+      ctx.lineTo(0, fy + 8 + flameH);
+      ctx.lineTo(4, fy + 8);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 한벌옷 4종 - 몸통/꼬리/등 장식 렌더러
+  drawNephewOutfitBody(ctx, outfit, time) {
+    ctx.save();
+    ctx.strokeStyle = "#4a3222";
+    ctx.lineWidth = 2;
+
+    if (outfit === "dino_suit") {
+      // 살랑이는 초록 공룡 꼬리
+      const wag = Math.sin(time * 8) * 4;
+      ctx.fillStyle = "#51cf66";
+      ctx.beginPath();
+      ctx.moveTo(12, 14);
+      ctx.quadraticCurveTo(26, 16 + wag, 29, 8 + wag);
+      ctx.quadraticCurveTo(20, 24 + wag, 10, 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 공룡 바디슈트
+      ctx.fillStyle = "#51cf66";
+      this.roundRect(ctx, -17, -2, 34, 26, 10);
+      ctx.fill();
+      ctx.stroke();
+      // 연두 배 무늬
+      ctx.fillStyle = "#d8f5a2";
+      this.roundRect(ctx, -10, 4, 20, 17, 7);
+      ctx.fill();
+      ctx.strokeStyle = "#8ce99a";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-8, 10);
+      ctx.lineTo(8, 10);
+      ctx.moveTo(-8, 15);
+      ctx.lineTo(8, 15);
+      ctx.stroke();
+    } else if (outfit === "astronaut_suit") {
+      // 우주복 등 백팩
+      ctx.fillStyle = "#dee2e6";
+      this.roundRect(ctx, -20, 0, 40, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+      // 하얀 우주복 본체
+      ctx.fillStyle = "#f8f9fa";
+      this.roundRect(ctx, -17, -2, 34, 26, 9);
+      ctx.fill();
+      ctx.stroke();
+      // 빨강/파랑 벨트 & 가슴 컨트롤 패널
+      ctx.fillStyle = "#339af0";
+      ctx.fillRect(-16, 16, 32, 4);
+      ctx.fillStyle = "#e9ecef";
+      this.roundRect(ctx, -9, 3, 18, 10, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = Math.sin(time * 8) > 0 ? "#ff6b6b" : "#51cf66";
+      ctx.beginPath();
+      ctx.arc(-4, 8, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffd43b";
+      ctx.beginPath();
+      ctx.arc(3, 8, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (outfit === "shark_suit") {
+      // 하늘색 상어 꼬리 지느러미
+      const wag = Math.sin(time * 9) * 3.5;
+      ctx.fillStyle = "#4dabf7";
+      ctx.beginPath();
+      ctx.moveTo(13, 14);
+      ctx.lineTo(27, 8 + wag);
+      ctx.lineTo(24, 16 + wag);
+      ctx.lineTo(28, 23 + wag);
+      ctx.lineTo(12, 21);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 하늘색 상어 바디슈트 + 하얀 배
+      ctx.fillStyle = "#4dabf7";
+      this.roundRect(ctx, -17, -2, 34, 26, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.ellipse(0, 13, 10, 9.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (outfit === "bee_suit") {
+      // 파닥이는 반투명 꿀벌 날개
+      const flap = Math.sin(time * 16) * 0.2;
+      [-1, 1].forEach((dir) => {
+        ctx.save();
+        ctx.translate(dir * 15, 5);
+        ctx.rotate(dir * (0.25 + flap));
+        ctx.fillStyle = "rgba(235, 250, 255, 0.85)";
+        ctx.strokeStyle = "#74c0fc";
+        ctx.beginPath();
+        ctx.ellipse(dir * 8, 0, 10, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      });
+      // 노랑/검정 꿀벌 줄무늬 바디슈트
+      ctx.fillStyle = "#ffd43b";
+      this.roundRect(ctx, -17, -2, 34, 26, 10);
+      ctx.fill();
+      ctx.fillStyle = "#2b241f";
+      ctx.fillRect(-16, 4, 32, 4.5);
+      ctx.fillRect(-16, 13, 32, 4.5);
+      ctx.strokeStyle = "#4a3222";
+      this.roundRect(ctx, -17, -2, 34, 26, 10);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 한벌옷 4종 - 머리 후드 / 우주 헬멧 렌더러
+  drawNephewOutfitHead(ctx, outfit, time) {
+    ctx.save();
+    ctx.strokeStyle = "#4a3222";
+    ctx.lineWidth = 1.8;
+
+    if (outfit === "dino_suit") {
+      // 초록 공룡 후드 + 주황 뾰족 뿔 3개
+      ctx.fillStyle = "#51cf66";
+      ctx.beginPath();
+      ctx.arc(0, -25, 24, Math.PI * 0.98, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ff922b";
+      [[-10, -47], [0, -52], [10, -47]].forEach(([sx, sy]) => {
+        ctx.beginPath();
+        ctx.moveTo(sx - 4, sy + 7);
+        ctx.lineTo(sx, sy);
+        ctx.lineTo(sx + 4, sy + 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      });
+    } else if (outfit === "astronaut_suit") {
+      // 반짝이는 반투명 우주 헬멧 바이저
+      ctx.fillStyle = "rgba(186, 231, 255, 0.34)";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, -20, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = "#adb5bd";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      // 헬멧 유리 반짝 하이라이트
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 2.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(0, -20, 20, Math.PI * 1.15, Math.PI * 1.42);
+      ctx.stroke();
+    } else if (outfit === "shark_suit") {
+      // 하늘색 상어 후드 + 등지느러미 + 귀여운 뾰족 이빨
+      ctx.fillStyle = "#4dabf7";
+      ctx.beginPath();
+      ctx.arc(0, -25, 24, Math.PI * 0.98, Math.PI * 2.02);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 상어 등지느러미
+      ctx.beginPath();
+      ctx.moveTo(-5, -48);
+      ctx.quadraticCurveTo(2, -62, 9, -46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // 하얀 뾰족 이빨 테두리
+      ctx.fillStyle = "#ffffff";
+      for (let tx = -14; tx <= 14; tx += 7) {
+        ctx.beginPath();
+        ctx.moveTo(tx - 3, -25);
+        ctx.lineTo(tx, -20);
+        ctx.lineTo(tx + 3, -25);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (outfit === "bee_suit") {
+      // 통통 튀는 꿀벌 더듬이 2개
+      const bounce = Math.sin(time * 10) * 2.5;
+      ctx.strokeStyle = "#2b241f";
+      ctx.lineWidth = 2.2;
+      [-1, 1].forEach((dir) => {
+        ctx.beginPath();
+        ctx.moveTo(dir * 7, -38);
+        ctx.quadraticCurveTo(dir * 12, -48, dir * 15, -50 + bounce * dir);
+        ctx.stroke();
+        ctx.fillStyle = "#ffd43b";
+        ctx.beginPath();
+        ctx.arc(dir * 15, -50 + bounce * dir, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
     ctx.restore();
   }
 
