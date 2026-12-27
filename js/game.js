@@ -193,13 +193,13 @@
   const SNACKS = ["milk", "cookie", "berry"];
   const TOY_SHAPES = ["block", "ball", "bear"];
   const TOY_COLORS = ["#f0745d", "#54a0ff", "#f6c453", "#5bc4a8", "#a29bfe"];
-  // 단계별 해금 위험물 5종 (2단계 콘센트/화분 -> 4단계 컴퓨터 -> 6단계 에어컨 -> 8단계 동전)
+  // 단계별 해금 위험물 5종 (실시간 게이지 상승을 공정한 압박 수준으로 조정)
   const DANGER_POINTS = [
-    { kind: "outlet", minStage: 2, x: 340, y: 215, label: "콘센트에 손대려고 해요!", messPerSec: 2.8, cryPerSec: 1.8 },
-    { kind: "plant", minStage: 2, x: 386, y: 238, label: "화분을 밀고 있어요!", messPerSec: 3.8, cryPerSec: 0.8 },
-    { kind: "computer", minStage: 4, x: 82, y: 252, label: "컴퓨터를 막 누르고 있어요!", messPerSec: 3.4, cryPerSec: 1.6 },
-    { kind: "aircon", minStage: 6, x: 136, y: 234, label: "에어컨을 만지고 있어요!", messPerSec: 2.4, cryPerSec: 3.4 },
-    { kind: "coin", minStage: 8, x: 248, y: 495, label: "바닥 동전을 입에 넣으려 해요!", messPerSec: 2.6, cryPerSec: 5.5 }
+    { kind: "outlet", minStage: 2, x: 340, y: 215, label: "콘센트에 손대려고 해요!", messPerSec: 1.6, cryPerSec: 1.1 },
+    { kind: "plant", minStage: 2, x: 386, y: 238, label: "화분을 밀고 있어요!", messPerSec: 2.2, cryPerSec: 0.5 },
+    { kind: "computer", minStage: 4, x: 82, y: 252, label: "컴퓨터를 막 누르고 있어요!", messPerSec: 1.9, cryPerSec: 1.0 },
+    { kind: "aircon", minStage: 6, x: 136, y: 234, label: "에어컨을 만지고 있어요!", messPerSec: 1.5, cryPerSec: 2.0 },
+    { kind: "coin", minStage: 8, x: 248, y: 495, label: "바닥 동전을 입에 넣으려 해요!", messPerSec: 1.6, cryPerSec: 3.2 }
   ];
 
   const canvas = document.getElementById("game-canvas");
@@ -355,23 +355,23 @@
     return {
       stage: stageNum,
       theme: themes[(stageNum - 1) % themes.length],
-      duration: 45 + Math.min(10, extra * 2),
+      duration: 45 + Math.min(8, extra * 1.5),
       nephews: ["minjun", "dohyun", "sia"],
       hasPuppy: true,
       hasBoss: true,
       hasVideoCall: true,
-      videoTargetMess: Math.max(28, 38 - extra),
-      bossHp: Math.min(28, 12 + extra * 2),
-      bossSpeed: Math.min(310, 165 + extra * 28),
-      bossActionInterval: Math.max(3.2, 5.4 - extra * 0.3),
-      actionInterval: Math.max(1.45, 3.2 - extra * 0.22),
-      messRate: 1.32 + extra * 0.14,
-      maxSpills: Math.min(4, 3 + Math.floor(extra / 3)),
-      maxScribbles: Math.min(4, 3 + Math.floor(extra / 3)),
-      spillCooldown: Math.max(4.0, 7.5 - extra * 0.4),
-      scribbleCooldown: Math.max(4.0, 7.5 - extra * 0.4),
+      videoTargetMess: Math.max(32, 38 - Math.floor(extra / 2)),
+      bossHp: Math.min(20, 12 + extra),
+      bossSpeed: Math.min(240, 160 + extra * 14),
+      bossActionInterval: Math.max(4.4, 5.6 - extra * 0.15),
+      actionInterval: Math.max(2.15, 3.3 - extra * 0.14),
+      messRate: Math.min(1.65, 1.18 + extra * 0.05),
+      maxSpills: 3,
+      maxScribbles: 3,
+      spillCooldown: Math.max(5.5, 7.8 - extra * 0.25),
+      scribbleCooldown: Math.max(5.5, 7.8 - extra * 0.25),
       rewardBase: 460 + extra * 80,
-      intro: `${stageNum}단계: 초고속 조카들과 태풍이 총출동! 화분과 콘센트를 사수하세요!`
+      intro: `${stageNum}단계: 빠른 조카들과 태풍이 등장! 화분과 위험물을 막아내세요!`
     };
   }
 
@@ -509,10 +509,10 @@
     };
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
 
-    // 단계가 올라갈수록 조카들의 이동 속도 가속 (+12%/단계, 최대 2.6배) & 인내심 단축
+    // 단계가 올라갈수록 조카들의 이동 속도 완만하게 가속 (+7%/단계, 최대 1.85배)
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-    const stageSpeedMult = Math.min(2.6, 1 + (cfg.stage - 1) * 0.12);
-    const stagePatience = Math.max(4.5, ct.wantPatience - Math.max(0, cfg.stage - 5) * 0.35);
+    const stageSpeedMult = Math.min(1.85, 1 + (cfg.stage - 1) * 0.07);
+    const stagePatience = Math.max(5.5, ct.wantPatience - Math.max(0, cfg.stage - 5) * 0.2);
     state.nephews = cfg.nephews.map((key, idx) => {
       const tpl = NEPHEW_TEMPLATES[key];
       const startX = 115 + idx * 105;
@@ -681,18 +681,18 @@
       }
     }
 
-    // 1. 위험 구역(콘센트/화분/컴퓨터/에어컨/동전) 돌진 — 단계별 신규 위험물 순차 해금!
+    // 1. 위험 구역(콘센트/화분/컴퓨터/에어컨/동전) 돌진 — 고단계 과부하 방지 상한 적용
     const stageNum = state.stageConfig.stage;
-    const maxConcurrentDangers = stageNum >= 6 ? 2 : 1;
+    const maxConcurrentDangers = stageNum >= 8 ? 2 : 1;
     const activeDangers = state.nephews.filter((other) => other.dangerTimer > 0).length;
-    const dangerChance = Math.min(0.48, 0.2 + Math.max(0, stageNum - 2) * 0.035);
+    const dangerChance = Math.min(0.34, 0.18 + Math.max(0, stageNum - 2) * 0.02);
     const unlockedDangers = DANGER_POINTS.filter((d) => stageNum >= d.minStage);
     if (unlockedDangers.length > 0 && n.dangerTimer <= 0 && activeDangers < maxConcurrentDangers && roll < dangerChance) {
       const dp = unlockedDangers[Math.floor(Math.random() * unlockedDangers.length)];
       n.targetX = dp.x;
       n.targetY = dp.y;
       n.dangerKind = dp.kind;
-      n.dangerTimer = Math.max(4.5, 7.5 - Math.max(0, stageNum - 3) * 0.35);
+      n.dangerTimer = Math.max(5.5, 7.6 - Math.max(0, stageNum - 3) * 0.22);
       showToast(`${n.name}: ${dp.label} 빨리 눌러 막으세요!`, 2.2);
       if (dp.kind === "outlet" || dp.kind === "computer") window.soundManager.playDangerElectric();
       else window.soundManager.playDangerWobble();
@@ -701,10 +701,10 @@
 
     // 2. 간식 요구 및 돌발 떼쓰기 울음
     const activeWants = state.nephews.filter((other) => other.want !== null).length;
-    const maxWants = stageNum >= 7 ? 3 : 2;
-    if (!n.want && activeWants < maxWants && roll < (n.specialty === "snack" ? 0.72 : 0.48)) {
+    const maxWants = 2;
+    if (!n.want && activeWants < maxWants && roll < (n.specialty === "snack" ? 0.65 : 0.42)) {
       const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-      const stagePatience = Math.max(4.5, ct.wantPatience - Math.max(0, stageNum - 5) * 0.35);
+      const stagePatience = Math.max(5.5, ct.wantPatience - Math.max(0, stageNum - 5) * 0.2);
       n.want = SNACKS[Math.floor(Math.random() * SNACKS.length)];
       n.wantMax = stagePatience;
       if (Math.random() < Math.min(0.5, 0.3 + Math.max(0, stageNum - 4) * 0.025)) {
@@ -870,13 +870,13 @@
             if (state.toys.includes(target)) {
               state.toys = state.toys.filter((t) => t !== target);
               addStat("toys", 1);
-              state.messGauge = Math.max(0, state.messGauge - 2.0);
+              state.messGauge = Math.max(0, state.messGauge - 3.2);
               addParticles(target.x, target.y, "#5bc4a8", 6);
               window.soundManager.playRobotSuck();
             } else {
               state.messes = state.messes.filter((m) => m !== target);
               addStat("spills", 1);
-              state.messGauge = Math.max(0, state.messGauge - 3.0);
+              state.messGauge = Math.max(0, state.messGauge - 4.5);
               addParticles(target.x, target.y, "#74b9ff", 8);
               window.soundManager.playRobotSuck();
             }
@@ -1091,7 +1091,7 @@
         }
         n.dangerTimer -= dt;
         if (n.dangerTimer <= 0) {
-          const penalty = Math.min(28, 16 + Math.max(0, state.stageConfig.stage - 2));
+          const penalty = Math.min(20, 12 + Math.floor(Math.max(0, state.stageConfig.stage - 2) * 0.7));
           state.messGauge = Math.min(100, state.messGauge + penalty);
           state.shakeTimer = 0.28;
           resetCombo();
@@ -1123,19 +1123,19 @@
       }
     });
 
-    // 긴장감 있는 집 난장판 / 조카 울음 게이지 상승 곡선 (자연 회복 최소화)
-    const clutterCount = state.toys.length * 1.05 + state.messes.length * 1.75;
+    // 균형 잡힌 집 난장판 / 조카 울음 게이지 상승 곡선
+    const clutterCount = state.toys.length * 0.9 + state.messes.length * 1.45;
     if (clutterCount > 0) {
-      state.messGauge += clutterCount * 0.92 * state.stageConfig.messRate * dt;
+      state.messGauge += clutterCount * 0.68 * state.stageConfig.messRate * dt;
     } else {
-      state.messGauge = Math.max(0, state.messGauge - 0.7 * dt);
+      state.messGauge = Math.max(0, state.messGauge - 1.2 * dt);
     }
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
     if (cryingCount > 0) {
-      state.cryGauge += cryingCount * 8.5 * ct.cryRateMult * dt;
+      state.cryGauge += cryingCount * 6.2 * ct.cryRateMult * dt;
     } else {
-      state.cryGauge = Math.max(0, state.cryGauge - 1.2 * dt);
+      state.cryGauge = Math.max(0, state.cryGauge - 1.6 * dt);
     }
 
     state.messGauge = Math.min(100, Math.max(0, state.messGauge));
@@ -1396,7 +1396,7 @@
           state.flyingToys.push({ ...t });
           addStat("toys", 1);
           const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-          const toyDropRelief = 2.0 + saveData.upgrades.magnet * 0.35 + (ct.toyBonus > 0 ? 0.8 : 0);
+          const toyDropRelief = 3.5 + saveData.upgrades.magnet * 0.5 + (ct.toyBonus > 0 ? 1.0 : 0);
           state.messGauge = Math.max(0, state.messGauge - toyDropRelief);
           addFloatText(t.x, t.y - 20, "황금 싹쓸이!", "#d98200");
           registerCombo(t.x, t.y);
@@ -1432,7 +1432,7 @@
         if (m.hp <= 0) {
           state.messes.splice(i, 1);
           addStat(m.kind === "spill" ? "spills" : "scribbles", 1);
-          state.messGauge = Math.max(0, state.messGauge - 3.5);
+          state.messGauge = Math.max(0, state.messGauge - 5.2);
           addParticles(m.x, m.y, state.goldenHandTimer > 0 ? "#ffd24c" : "#5bc4a8", 12);
           addFloatText(m.x, m.y - 18, m.kind === "spill" ? "쪽! 깔끔 흡수!" : "벽지 깔끔!", "#218c74");
           registerCombo(m.x, m.y);
@@ -1472,7 +1472,7 @@
           if (m.hp <= 0) {
             state.messes.splice(i, 1);
             addStat(m.kind === "spill" ? "spills" : "scribbles", 1);
-            state.messGauge = Math.max(0, state.messGauge - 3.5);
+            state.messGauge = Math.max(0, state.messGauge - 5.2);
             addParticles(m.x, m.y, "#5bc4a8", 10);
             addFloatText(m.x, m.y - 14, "반짝반짝!", "#218c74");
             registerCombo(m.x, m.y);
@@ -1505,7 +1505,7 @@
 
       if (inBox) {
         const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
-        const toyDropRelief = 2.0 + saveData.upgrades.magnet * 0.35 + (ct.toyBonus > 0 ? 0.8 : 0);
+        const toyDropRelief = 3.5 + saveData.upgrades.magnet * 0.5 + (ct.toyBonus > 0 ? 1.0 : 0);
         state.toys = state.toys.filter((t) => t !== toy);
         addStat("toys", 1);
         state.messGauge = Math.max(0, state.messGauge - toyDropRelief);
