@@ -6,9 +6,9 @@ class GameRenderer {
     this.logicalW = 450;
     this.logicalH = 620;
     this.araImg = new Image();
-    this.araImg.src = "assets/images/ara_sprite.png";
+    this.araImg.src = "assets/images/ara_sprite.png?v=20261227_39";
     this.araCaughtImg = new Image();
-    this.araCaughtImg.src = "assets/images/ara_caught.png";
+    this.araCaughtImg.src = "assets/images/ara_caught.png?v=20261227_39";
     this.setupHiDPI();
   }
 
@@ -879,17 +879,28 @@ class GameRenderer {
   drawAraMidBoss(ctx, ara, W, time) {
     ctx.save();
 
-    // '잡혔다!' 클릭 퇴치 컷인 애니메이션
+    // '잡혔다!' 클릭 퇴치 컷인 애니메이션 (만화 집중선 + 탄성 팝업)
     if (!ara.active && ara.caughtTimer > 0) {
       const progress = 1 - ara.caughtTimer / 0.85;
-      const popScale = progress < 0.25 ? 0.6 + (progress / 0.25) * 0.52 : 1.12 - (progress - 0.25) * 0.2;
-      const wobble = Math.sin(time * 38) * 0.08;
+      const popScale = progress < 0.22 ? 0.5 + (progress / 0.22) * 0.68 : 1.18 - (progress - 0.22) * 0.22;
+      const wobble = Math.sin(time * 42) * 0.09;
       ctx.globalAlpha = Math.min(1, ara.caughtTimer * 2.5);
-      ctx.translate(Math.max(90, Math.min(W - 90, ara.x)), ara.y - 16);
+      ctx.translate(Math.max(100, Math.min(W - 100, ara.x)), ara.y - 16);
       ctx.rotate(wobble);
       ctx.scale(popScale, popScale);
+      // 만화 폭발 집중선 배경
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2 + time * 2.5;
+        ctx.strokeStyle = i % 2 === 0 ? "#ffd93d" : "#ff6b9d";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(ang) * 58, Math.sin(ang) * 44);
+        ctx.lineTo(Math.cos(ang) * 98, Math.sin(ang) * 76);
+        ctx.stroke();
+      }
       if (this.araCaughtImg && this.araCaughtImg.complete && this.araCaughtImg.naturalWidth > 0) {
-        ctx.drawImage(this.araCaughtImg, -88, -64, 176, 126);
+        ctx.drawImage(this.araCaughtImg, -96, -70, 192, 138);
       }
       ctx.restore();
       return;
@@ -931,50 +942,77 @@ class GameRenderer {
     ctx.fillText("중간 보스 [아라] 출현! 낙서 테러!", 0, 5);
     ctx.restore();
 
-    // 2. 무지개 페인트 스피드라인 잔상
-    const jump = Math.abs(Math.sin(time * 9.5));
-    const drawY = ara.y - jump * 26;
-    const trailColors = ["rgba(255,107,157,0.45)", "rgba(255,217,61,0.45)", "rgba(78,205,196,0.45)"];
+    // 2. 무지개 페인트 리본 궤적 & 반짝이 별 모션그래픽
+    const jump = Math.abs(Math.sin(time * 8.5));
+    const drawY = ara.y - jump * 30;
+    const trailColors = ["rgba(255,107,157,0.55)", "rgba(255,217,61,0.55)", "rgba(78,205,196,0.55)", "rgba(162,155,254,0.48)"];
     trailColors.forEach((c, i) => {
       ctx.strokeStyle = c;
-      ctx.lineWidth = 8;
+      ctx.lineWidth = 10;
       ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.moveTo(ara.x - 30, drawY - 18 + i * 18);
-      ctx.lineTo(ara.x - 110 - i * 16, drawY - 12 + i * 18 + Math.sin(time * 12 + i) * 6);
+      ctx.moveTo(ara.x - 18, drawY - 24 + i * 16);
+      ctx.quadraticCurveTo(
+        ara.x - 75,
+        drawY - 12 + i * 16 + Math.sin(time * 13 + i) * 14,
+        ara.x - 145 - i * 14,
+        drawY - 20 + i * 16 - Math.cos(time * 11 + i) * 10
+      );
       ctx.stroke();
     });
 
-    // 3. 고해상도 아라 스프라이트 + 탄성 스쿼시/스트레치 & 롤러 스윙 모션그래픽!
-    const stretch = (jump - 0.5) * 0.14;
-    const scaleX = 1 - stretch;
-    const scaleY = 1 + stretch;
-    const swingRot = Math.sin(time * 10) * 0.11;
+    // 3. 고해상도 아라 스프라이트 + 등장 팝인 / 이중 잔상 / 탄성 점프 / 롤러 스윙 모션그래픽
+    const elapsed = Math.max(0, 3.5 - ara.timer);
+    const enterScale = elapsed < 0.25 ? 0.55 + (elapsed / 0.25) * 0.52 : 1.0;
+    const stretch = (jump - 0.5) * 0.16;
+    const scaleX = (1 - stretch) * enterScale;
+    const scaleY = (1 + stretch) * enterScale;
+    const swingRot = Math.sin(time * 9.5) * 0.13;
 
-    // 잔상(고스트) 모션
     if (this.araImg && this.araImg.complete && this.araImg.naturalWidth > 0) {
+      // 원거리 잔상
       ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.translate(ara.x - 24, drawY + 4);
-      ctx.rotate(swingRot - 0.08);
-      ctx.drawImage(this.araImg, -88, -94, 176, 185);
+      ctx.globalAlpha = 0.14;
+      ctx.translate(ara.x - 42, drawY + 8);
+      ctx.rotate(swingRot - 0.12);
+      ctx.scale(scaleX * 0.94, scaleY * 0.94);
+      ctx.drawImage(this.araImg, -100, -106, 200, 210);
       ctx.restore();
 
-      // 메인 아라 본체
+      // 근거리 잔상
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.translate(ara.x - 20, drawY + 3);
+      ctx.rotate(swingRot - 0.06);
+      ctx.scale(scaleX * 0.97, scaleY * 0.97);
+      ctx.drawImage(this.araImg, -100, -106, 200, 210);
+      ctx.restore();
+
+      // 메인 아라 본체 (고해상도 일러스트)
       ctx.save();
       ctx.translate(ara.x, drawY);
       ctx.rotate(swingRot);
       ctx.scale(scaleX, scaleY);
-      ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
-      ctx.shadowBlur = 14;
-      ctx.shadowOffsetY = 8;
-      ctx.drawImage(this.araImg, -90, -96, 180, 190);
+      ctx.shadowColor = "rgba(0, 0, 0, 0.26)";
+      ctx.shadowBlur = 16;
+      ctx.shadowOffsetY = 9;
+      ctx.drawImage(this.araImg, -102, -108, 204, 215);
       ctx.restore();
+
+      // 거대 페인트 롤러 끝 반짝이 별 이펙트
+      for (let s = 0; s < 3; s++) {
+        const sx = ara.x + 68 + Math.cos(time * 9 + s * 2.1) * 22;
+        const sy = drawY - 46 + Math.sin(time * 9 + s * 2.1) * 22;
+        const sr = 5 + Math.abs(Math.sin(time * 12 + s)) * 5;
+        ctx.fillStyle = s === 0 ? "#ffd93d" : (s === 1 ? "#ff6b9d" : "#4ecdc4");
+        this.drawStar(ctx, sx, sy, 5, sr, sr * 0.45);
+        ctx.fill();
+      }
     }
 
     // 통통 튀는 말풍선
     ctx.save();
-    ctx.translate(ara.x - 12, drawY - 102);
+    ctx.translate(ara.x - 14, drawY - 114);
     ctx.fillStyle = "#ffffff";
     ctx.strokeStyle = "#d63384";
     ctx.lineWidth = 2.4;
