@@ -291,16 +291,22 @@ body {
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(77, 53, 34, 0.92);
+  max-width: calc(100% - 20px);
+  width: max-content;
+  background: rgba(77, 53, 34, 0.94);
   color: #fff9f0;
-  padding: 7px 16px;
-  border-radius: 999px;
-  font-size: 12px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  font-size: 11.5px;
   font-weight: 800;
-  white-space: nowrap;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  word-break: keep-all;
   pointer-events: none;
   border: 1.5px solid #e6c69c;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+  z-index: 10;
 }
 
 /* 하단 컨트롤 */
@@ -408,6 +414,18 @@ body {
 
 .skill-btn:disabled .skill-cd {
   color: #7d6452;
+}
+
+.skill-btn.can-buy-extra {
+  background: linear-gradient(180deg, #d3f9d8 0%, #69db7c 100%);
+  border-color: #2b8a3e;
+  color: #144d21;
+  box-shadow: 0 3px 0 #237032, inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.skill-btn.can-buy-extra .skill-cd {
+  color: #144d21;
+  font-weight: 900;
 }
 
 /* 모달 오버레이 */
