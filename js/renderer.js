@@ -915,11 +915,15 @@ class GameRenderer {
     ctx.restore();
   }
 
-  // 참고 이미지 스타일 동화풍 배경 일러스트 (테마 3종: 거실 / 주방 / 아이방)
+  // 참고 이미지 스타일 동화풍 배경 일러스트 (테마 3종: 거실 / 주방 / 아이방 + 단계별 해금 위험물 5종)
   drawLivingRoom(ctx, W, H, state, time) {
     const theme = (state.stageConfig && state.stageConfig.theme) || "living";
+    const stageNum = (state.stageConfig && state.stageConfig.stage) || 1;
     const outletDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "outlet");
     const plantDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "plant");
+    const computerDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "computer");
+    const airconDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "aircon");
+    const coinDanger = state.nephews.some((n) => n.dangerTimer > 0 && n.dangerKind === "coin");
 
     // 1. 벽면 (테마별 색상 및 패턴 분기)
     const wallGrad = ctx.createLinearGradient(0, 0, 0, 206);
@@ -1448,6 +1452,109 @@ class GameRenderer {
     ctx.fill();
     ctx.stroke();
     ctx.restore();
+
+    // 10. 위험 구역 3 (4단계+ 해금): 노트북 컴퓨터 (왼쪽 소파/책상 앞 미니 테이블)
+    if (stageNum >= 4) {
+      ctx.save();
+      ctx.translate(78, 224);
+      // 미니 테이블
+      ctx.fillStyle = "#c99668";
+      ctx.strokeStyle = "#7a522c";
+      ctx.lineWidth = 1.8;
+      this.roundRect(ctx, -28, 6, 56, 12, 4);
+      ctx.fill();
+      ctx.stroke();
+      // 노트북 화면
+      ctx.fillStyle = "#4a4f57";
+      ctx.strokeStyle = computerDanger ? "#e84c4c" : "#2f3338";
+      ctx.lineWidth = computerDanger ? 2.6 : 1.8;
+      this.roundRect(ctx, -20, -20, 40, 26, 4);
+      ctx.fill();
+      ctx.stroke();
+      // 화면 내용 (위험 시 블루스크린/에러 깜빡임!)
+      ctx.fillStyle = computerDanger && Math.sin(time * 24) > 0 ? "#2979ff" : "#b8e6ff";
+      ctx.fillRect(-16, -16, 32, 18);
+      if (computerDanger) {
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "900 9px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("ERROR!", 0, -4);
+      }
+      // 키보드 베이스
+      ctx.fillStyle = "#cfd5de";
+      this.roundRect(ctx, -24, 5, 48, 5, 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 11. 위험 구역 4 (6단계+ 해금): 스탠드 에어컨 (왼쪽 TV 옆)
+    if (stageNum >= 6) {
+      ctx.save();
+      ctx.translate(132, 152);
+      ctx.fillStyle = "#f4f7fa";
+      ctx.strokeStyle = airconDanger ? "#e84c4c" : "#9db0bf";
+      ctx.lineWidth = airconDanger ? 2.6 : 2;
+      this.roundRect(ctx, -16, -42, 32, 92, 8);
+      ctx.fill();
+      ctx.stroke();
+      // 송풍구 원형 팬
+      ctx.fillStyle = "#dce8f2";
+      ctx.beginPath();
+      ctx.arc(0, -18, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // LED 표시등
+      ctx.fillStyle = airconDanger ? "#ff4d4d" : "#5bc4a8";
+      ctx.beginPath();
+      ctx.arc(0, 6, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      // 위험 시 차가운 바람 줄기 쌩쌩!
+      if (airconDanger) {
+        const wOff = (time * 36) % 14;
+        ctx.strokeStyle = "#54a0ff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -18);
+        ctx.lineTo(-22 - wOff, -12);
+        ctx.moveTo(10, -18);
+        ctx.lineTo(22 + wOff, -12);
+        ctx.stroke();
+        ctx.fillStyle = "#2b6cb0";
+        ctx.font = "900 10px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("쌩쌩!", 0, -48);
+      }
+      ctx.restore();
+    }
+
+    // 12. 위험 구역 5 (8단계+ 해금): 바닥에 떨어진 반짝 동전 (삼킴 위험!)
+    if (stageNum >= 8) {
+      ctx.save();
+      const cx = 248;
+      const cy = 505;
+      const glint = 1 + Math.sin(time * 10) * 0.14;
+      ctx.translate(cx, cy);
+      if (coinDanger) {
+        ctx.strokeStyle = "#e84c4c";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 18 * glint, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#ffd24c";
+      ctx.strokeStyle = "#b57c16";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 10, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#fff9d6";
+      ctx.beginPath();
+      ctx.arc(-3, -2, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
 
   // 고퀄리티 3D 입체 반투명 장난감 수납함 (참고 이미지 디테일 업그레이드)
@@ -2459,7 +2566,14 @@ class GameRenderer {
       ctx.fillStyle = "#fff59d";
       ctx.font = "900 10px sans-serif";
       ctx.textAlign = "center";
-      const actLabel = n.dangerKind === "outlet" ? "콘센트 위험!" : "화분 미는 중!";
+      const actLabels = {
+        outlet: "콘센트 위험!",
+        plant: "화분 미는 중!",
+        computer: "컴퓨터 조작 중!",
+        aircon: "에어컨 만지는 중!",
+        coin: "동전 삼킴 위험!"
+      };
+      const actLabel = actLabels[n.dangerKind] || "위험 행동!";
       ctx.fillText(actLabel, 0, -11);
 
       ctx.fillStyle = "#ffffff";
