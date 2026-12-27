@@ -12,12 +12,12 @@
       hasPuppy: false,
       hasBoss: false,
       hasVideoCall: false,
-      actionInterval: 3.4,
-      messRate: 0.85,
+      actionInterval: 2.8,
+      messRate: 1.0,
       maxSpills: 1,
       maxScribbles: 1,
-      spillCooldown: 12.0,
-      scribbleCooldown: 11.0,
+      spillCooldown: 10.0,
+      scribbleCooldown: 10.0,
       rewardBase: 120,
       intro: "1단계 [거실]: 8콤보를 쌓아 황금손을 발동해 보세요!"
     },
@@ -30,12 +30,12 @@
       hasBoss: false,
       hasVideoCall: true,
       videoTargetMess: 42,
-      actionInterval: 3.8,
-      messRate: 0.92,
+      actionInterval: 3.1,
+      messRate: 1.1,
       maxSpills: 2,
       maxScribbles: 1,
-      spillCooldown: 10.0,
-      scribbleCooldown: 10.0,
+      spillCooldown: 9.0,
+      scribbleCooldown: 9.0,
       rewardBase: 180,
       snackBonus: 15,
       intro: "2단계 [거실]: 도현 합류! 형제 싸움과 영상통화 주의!"
@@ -49,12 +49,12 @@
       hasBoss: false,
       hasVideoCall: true,
       videoTargetMess: 40,
-      actionInterval: 4.3,
-      messRate: 0.96,
+      actionInterval: 3.5,
+      messRate: 1.18,
       maxSpills: 2,
       maxScribbles: 2,
-      spillCooldown: 9.5,
-      scribbleCooldown: 9.5,
+      spillCooldown: 8.5,
+      scribbleCooldown: 8.5,
       rewardBase: 260,
       intro: "3단계 [주방]: 반려견 콩이 합류! 콩이를 지켜주고 함께 정리하세요!"
     },
@@ -70,12 +70,12 @@
       bossActionInterval: 6.4,
       hasVideoCall: true,
       videoTargetMess: 40,
-      actionInterval: 4.4,
-      messRate: 0.98,
+      actionInterval: 3.6,
+      messRate: 1.22,
       maxSpills: 2,
       maxScribbles: 2,
-      spillCooldown: 9.5,
-      scribbleCooldown: 9.0,
+      spillCooldown: 8.5,
+      scribbleCooldown: 8.0,
       rewardBase: 380,
       intro: "4단계 [보스전]: 개구쟁이 대장 '태풍이' 등장! 연타해 퇴장시키세요!"
     },
@@ -91,12 +91,12 @@
       bossActionInterval: 5.6,
       hasVideoCall: true,
       videoTargetMess: 38,
-      actionInterval: 3.9,
-      messRate: 1.06,
-      maxSpills: 2,
+      actionInterval: 3.2,
+      messRate: 1.32,
+      maxSpills: 3,
       maxScribbles: 3,
-      spillCooldown: 8.5,
-      scribbleCooldown: 8.5,
+      spillCooldown: 7.5,
+      scribbleCooldown: 7.5,
       rewardBase: 460,
       intro: "5단계 [아이방]: 빨라진 태풍이와 대환장 파티를 막아내세요!"
     }
@@ -176,7 +176,7 @@
       cleanBonus: 1.32,
       toyBonus: 3,
       cryRelief: 16,
-      wantPatience: 15,
+      wantPatience: 11,
       cryRateMult: 1.0
     },
     aunt: {
@@ -185,8 +185,8 @@
       cleanBonus: 1.0,
       toyBonus: 0,
       cryRelief: 24,
-      wantPatience: 18,
-      cryRateMult: 0.78
+      wantPatience: 13.5,
+      cryRateMult: 0.8
     }
   };
 
@@ -563,7 +563,10 @@
       shape: TOY_SHAPES[Math.floor(Math.random() * TOY_SHAPES.length)],
       color: TOY_COLORS[Math.floor(Math.random() * TOY_COLORS.length)]
     });
-    if (!silent) window.soundManager.playToyThrow();
+    if (!silent) {
+      state.messGauge = Math.min(100, state.messGauge + 2.2);
+      window.soundManager.playToyThrow();
+    }
   }
 
   function spawnMess(kind, x, y) {
@@ -603,10 +606,12 @@
     });
 
     if (!isScribble) {
+      state.messGauge = Math.min(100, state.messGauge + 4.5);
       addParticles(mx, my, "#ffa524", 12);
       addParticles(mx, my, "#ffe082", 6);
       window.soundManager.playJuiceSplash();
     } else {
+      state.messGauge = Math.min(100, state.messGauge + 4.0);
       window.soundManager.playCrayonScribble();
     }
     return true;
@@ -660,9 +665,9 @@
       }
     }
 
-    // 1. 간식 요구
+    // 1. 간식 요구 (조카 울음 압박감 강화)
     const activeWants = state.nephews.filter((other) => other.want !== null).length;
-    if (!n.want && activeWants < 2 && roll < (n.specialty === "snack" ? 0.5 : 0.18)) {
+    if (!n.want && activeWants < 2 && roll < (n.specialty === "snack" ? 0.58 : 0.28)) {
       const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
       n.want = SNACKS[Math.floor(Math.random() * SNACKS.length)];
       n.wantMax = ct.wantPatience;
@@ -869,9 +874,9 @@
         p.rescueTimer -= dt;
         if (p.rescueTimer <= 0) {
           p.needRescue = false;
-          state.messGauge = Math.min(100, state.messGauge + 8);
-          state.shakeTimer = 0.2;
-          addFloatText(p.x, p.y - 26, "깨갱! +8%", "#e84c4c");
+          state.messGauge = Math.min(100, state.messGauge + 12);
+          state.shakeTimer = 0.22;
+          addFloatText(p.x, p.y - 26, "깨갱! +12%", "#e84c4c");
           window.soundManager.playPuppyBark();
         }
       } else {
@@ -980,7 +985,7 @@
     }
 
     // 조카 AI 업데이트
-    let cryingCount = state.fight.active ? 1.1 : 0;
+    let cryingCount = state.fight.active ? 2.0 : 0;
     state.nephews.forEach((n, idx) => {
       if (n.mischiefTimer > 0) n.mischiefTimer = Math.max(0, n.mischiefTimer - dt);
 
@@ -1052,10 +1057,10 @@
       if (n.dangerTimer > 0) {
         n.dangerTimer -= dt;
         if (n.dangerTimer <= 0) {
-          state.messGauge = Math.min(100, state.messGauge + 11);
+          state.messGauge = Math.min(100, state.messGauge + 16);
           state.shakeTimer = 0.28;
           resetCombo();
-          addFloatText(n.x, n.y - 36, "사고 발생! +11%", "#e84c4c");
+          addFloatText(n.x, n.y - 36, "사고 발생! +16%", "#e84c4c");
           addParticles(n.x, n.y, "#e84c4c", 12);
           window.soundManager.playAccident();
           n.dangerKind = null;
@@ -1070,7 +1075,10 @@
           n.wantTimer = 0;
           if (!n.isCrying) window.soundManager.playBabyCry();
           n.isCrying = true;
-          cryingCount++;
+          cryingCount += 1;
+        } else if (n.wantTimer < n.wantMax * 0.4) {
+          // 인내심이 얼마 안 남으면 슬슬 보채며 울음 게이지 상승 시작
+          cryingCount += 0.25;
         }
       }
 
@@ -1081,18 +1089,19 @@
       }
     });
 
-    const clutterCount = state.toys.length * 0.62 + state.messes.length * 1.0;
+    // 긴장감 있는 집 난장판 / 조카 울음 게이지 상승 곡선
+    const clutterCount = state.toys.length * 1.05 + state.messes.length * 1.75;
     if (clutterCount > 0) {
-      state.messGauge += clutterCount * 0.46 * state.stageConfig.messRate * dt;
+      state.messGauge += clutterCount * 0.92 * state.stageConfig.messRate * dt;
     } else {
-      state.messGauge = Math.max(0, state.messGauge - 3.5 * dt);
+      state.messGauge = Math.max(0, state.messGauge - 1.8 * dt);
     }
 
     const ct = CARETAKERS[saveData.caretaker] || CARETAKERS.uncle;
     if (cryingCount > 0) {
-      state.cryGauge += cryingCount * 3.8 * ct.cryRateMult * dt;
+      state.cryGauge += cryingCount * 8.5 * ct.cryRateMult * dt;
     } else {
-      state.cryGauge = Math.max(0, state.cryGauge - 4.0 * dt);
+      state.cryGauge = Math.max(0, state.cryGauge - 1.8 * dt);
     }
 
     state.messGauge = Math.min(100, Math.max(0, state.messGauge));
@@ -1473,11 +1482,11 @@
         toy.y = Math.max(240, Math.min(580, pos.y));
         const dragDist = Math.hypot(pos.x - state.dragItem.startX, pos.y - state.dragItem.startY);
         if (dragDist > 26) {
-          state.messGauge = Math.min(100, state.messGauge + 4);
-          state.shakeTimer = 0.18;
+          state.messGauge = Math.min(100, state.messGauge + 6);
+          state.shakeTimer = 0.2;
           resetCombo();
           addParticles(toy.x, toy.y, "#e84c4c", 6);
-          addFloatText(toy.x, toy.y - 24, "수납함에 넣어야죠! +4%", "#d9382e");
+          addFloatText(toy.x, toy.y - 24, "수납함에 넣어야죠! +6%", "#d9382e");
           window.soundManager.playWrongSnack();
         }
       }
@@ -1506,25 +1515,25 @@
           registerCombo(hitNephew.x, hitNephew.y - 24);
           window.soundManager.playEatYummy();
         } else if (hitNephew.want) {
-          state.cryGauge = Math.min(100, state.cryGauge + 7);
-          state.shakeTimer = 0.2;
+          state.cryGauge = Math.min(100, state.cryGauge + 10);
+          state.shakeTimer = 0.22;
           resetCombo();
           addParticles(hitNephew.x, hitNephew.y - 16, "#e84c4c", 8);
-          addFloatText(hitNephew.x, hitNephew.y - 46, "이거 말고요! 울음 +7%", "#d9382e");
+          addFloatText(hitNephew.x, hitNephew.y - 46, "이거 말고요! 울음 +10%", "#d9382e");
           window.soundManager.playWrongSnack();
         } else {
-          state.cryGauge = Math.min(100, state.cryGauge + 4);
-          state.shakeTimer = 0.16;
+          state.cryGauge = Math.min(100, state.cryGauge + 6);
+          state.shakeTimer = 0.18;
           resetCombo();
-          addFloatText(hitNephew.x, hitNephew.y - 46, "배 안 고파요! +4%", "#d9382e");
+          addFloatText(hitNephew.x, hitNephew.y - 46, "배 안 고파요! +6%", "#d9382e");
           window.soundManager.playWrongSnack();
         }
       } else if (pos.y < renderer.logicalH - 12) {
-        state.messGauge = Math.min(100, state.messGauge + 5);
-        state.shakeTimer = 0.18;
+        state.messGauge = Math.min(100, state.messGauge + 7);
+        state.shakeTimer = 0.2;
         resetCombo();
         addParticles(pos.x, pos.y, "#f0b26c", 8);
-        addFloatText(pos.x, Math.max(60, pos.y - 20), "간식을 흘렸어요! +5%", "#d9382e");
+        addFloatText(pos.x, Math.max(60, pos.y - 20), "간식을 흘렸어요! +7%", "#d9382e");
         window.soundManager.playWrongSnack();
       }
     }
