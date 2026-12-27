@@ -104,8 +104,8 @@ class GameRenderer {
       this.drawPuppy(ctx, state.puppy, time);
     }
 
-    // 최강 개구쟁이 보스 '태풍이' (4단계 이상 보스전)
-    if (state.boss && state.boss.active) {
+    // 최강 개구쟁이 보스 '태풍이' (항복/체력 0 시 즉시 미표시)
+    if (state.boss && state.boss.active && !state.boss.defeated && state.boss.hp > 0) {
       this.drawBossTaepung(ctx, state.boss, time);
     }
 
