@@ -9,6 +9,14 @@ class GameRenderer {
     this.araImg.src = "assets/images/ara_sprite.png?v=20261227_39";
     this.araCaughtImg = new Image();
     this.araCaughtImg.src = "assets/images/ara_caught.png?v=20261227_39";
+    this.jiwooWalkerImg = new Image();
+    this.jiwooWalkerImg.src = "assets/images/jiwoo_walker.png?v=20261227_51";
+    this.jiwooHappyImg = new Image();
+    this.jiwooHappyImg.src = "assets/images/jiwoo_happy.png?v=20261227_51";
+    this.jiwooFussyImg = new Image();
+    this.jiwooFussyImg.src = "assets/images/jiwoo_fussy.png?v=20261227_51";
+    this.jiwooCryingImg = new Image();
+    this.jiwooCryingImg.src = "assets/images/jiwoo_crying.png?v=20261227_51";
     this.setupHiDPI();
   }
 
@@ -110,7 +118,7 @@ class GameRenderer {
 
     // 25단계+ 고정형 1세 막내 아기 '지우' (보행기)
     if (state.jiwoo && state.jiwoo.active) {
-      this.drawBabyJiwoo(ctx, state.jiwoo, time);
+      this.drawBabyJiwoo(ctx, state.jiwoo, time, Boolean(state.blackout && state.blackout.active));
     }
 
     // 최강 개구쟁이 보스 '태풍이' (항복/체력 0 시 즉시 미표시)
@@ -1043,184 +1051,118 @@ class GameRenderer {
     ctx.restore();
   }
 
-  // 25단계+ 고정형 1세 막내 아기 '지우' (아기 보행기 + 쪽쪽이/딸랑이 미션)
-  drawBabyJiwoo(ctx, j, time) {
+  // 25단계+ 고정형 1세 막내 아기 '지우' (고해상도 원본 스프라이트 + 상태별 표정 & 힐 이펙트)
+  drawBabyJiwoo(ctx, j, time, isBlackout = false) {
     ctx.save();
-    const bob = j.state === "fussy" ? Math.sin(time * 24) * 2.5 : Math.sin(time * 4) * 1.5;
+    const isUrgent = isBlackout || j.state === "fussy";
+    const bob = isUrgent ? Math.sin(time * 22) * 2.4 : Math.sin(time * 3.8) * 2.0;
     const hitPop = j.hitAnim > 0 ? 1 + j.hitAnim * 0.14 : 1;
+    const rock = isUrgent ? Math.sin(time * 16) * 0.05 : Math.sin(time * 3.2) * 0.025;
     ctx.translate(j.x, j.y + bob);
+    ctx.rotate(rock);
     ctx.scale(hitPop, hitPop);
+
+    // 까르르 힐 발동 시 파스텔 후광 & 반짝이 별
+    if (j.happyTimer > 0) {
+      const glowPulse = 0.6 + 0.4 * Math.sin(time * 12);
+      const rg = ctx.createRadialGradient(0, -10, 12, 0, -10, 62);
+      rg.addColorStop(0, `rgba(255, 224, 130, ${0.55 * glowPulse})`);
+      rg.addColorStop(0.6, `rgba(255, 168, 200, ${0.28 * glowPulse})`);
+      rg.addColorStop(1, "rgba(255, 168, 200, 0)");
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.arc(0, -10, 62, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 바닥 그림자
     ctx.fillStyle = "rgba(90, 62, 40, 0.2)";
     ctx.beginPath();
-    ctx.ellipse(0, 32, 38, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 44, 42, 11, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // 보행기 하단 프레임 및 바퀴
-    ctx.fillStyle = "#ffd6e0";
-    ctx.strokeStyle = "#b85c78";
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.ellipse(0, 24, 36, 12, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 보행기 바퀴 3개
-    ctx.fillStyle = "#5c4a42";
-    [-26, 0, 26].forEach((wx) => {
-      ctx.beginPath();
-      ctx.arc(wx, 32, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    });
-
-    // 보행기 지지대
-    ctx.strokeStyle = "#f29cb5";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(-22, 22);
-    ctx.lineTo(-18, 2);
-    ctx.moveTo(22, 22);
-    ctx.lineTo(18, 2);
-    ctx.stroke();
-
-    // 지우 몸통 (노랑 아기 우주복)
-    ctx.fillStyle = "#ffe58f";
-    ctx.strokeStyle = "#8c6522";
-    ctx.lineWidth = 2.2;
-    this.roundRect(ctx, -16, -6, 32, 24, 12);
-    ctx.fill();
-    ctx.stroke();
-
-    // 지우 머리 (포동포동 1세 아기)
-    ctx.fillStyle = "#ffe0c8";
-    ctx.strokeStyle = "#6e4730";
-    ctx.lineWidth = 2.3;
-    ctx.beginPath();
-    ctx.arc(0, -18, 18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 정수리 귀여운 새싹 머리카락
-    ctx.strokeStyle = "#5c3b24";
-    ctx.lineWidth = 2.4;
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    ctx.moveTo(0, -35);
-    ctx.quadraticCurveTo(-5, -43, -10, -39);
-    ctx.moveTo(0, -35);
-    ctx.quadraticCurveTo(6, -44, 10, -38);
-    ctx.stroke();
-
-    // 볼터치
-    ctx.fillStyle = "rgba(255, 132, 152, 0.55)";
-    ctx.beginPath();
-    ctx.ellipse(-10, -14, 4, 2.6, 0, 0, Math.PI * 2);
-    ctx.ellipse(10, -14, 4, 2.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 표정 (보채기 vs 까르르 웃음)
-    if (j.state === "fussy") {
-      // 울먹이는 눈 & 열린 입
-      ctx.strokeStyle = "#3a2518";
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(-9, -21);
-      ctx.lineTo(-5, -18);
-      ctx.lineTo(-9, -15);
-      ctx.moveTo(9, -21);
-      ctx.lineTo(5, -18);
-      ctx.lineTo(9, -15);
-      ctx.stroke();
-      // 눈물 방울
-      ctx.fillStyle = "#74c0fc";
-      ctx.beginPath();
-      ctx.arc(-11, -11 + (time * 18) % 6, 2.8, 0, Math.PI * 2);
-      ctx.arc(11, -11 + (time * 18 + 3) % 6, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#e05666";
-      ctx.beginPath();
-      ctx.ellipse(0, -10, 5.5, 4.2, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (j.happyTimer > 0) {
-      // 까르르 반달 웃음!
-      ctx.strokeStyle = "#3a2518";
-      ctx.lineWidth = 2.3;
-      ctx.beginPath();
-      ctx.arc(-6, -18, 4, Math.PI, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(6, -18, 4, Math.PI, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = "#ff758f";
-      ctx.beginPath();
-      ctx.arc(0, -11, 5, 0, Math.PI);
-      ctx.fill();
-      // 떠다니는 핑크 하트
-      ctx.fillStyle = "#ff6b9d";
-      ctx.font = "900 13px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("♥", Math.sin(time * 8) * 14, -44 - ((time * 22) % 16));
-    } else {
-      // 평온한 아기 눈 & 쪽쪽이
-      ctx.fillStyle = "#3a2518";
-      ctx.beginPath();
-      ctx.arc(-6, -19, 2.8, 0, Math.PI * 2);
-      ctx.arc(6, -19, 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(-7, -20, 1, 0, Math.PI * 2);
-      ctx.arc(5, -20, 1, 0, Math.PI * 2);
-      ctx.fill();
-      // 분홍 쪽쪽이
-      ctx.fillStyle = "#ff85a2";
-      ctx.strokeStyle = "#b84562";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(0, -11, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+    // 고해상도 보행기 지우 본체 스프라이트
+    if (this.jiwooWalkerImg && this.jiwooWalkerImg.complete && this.jiwooWalkerImg.naturalWidth > 0) {
+      ctx.save();
+      ctx.shadowColor = "rgba(70, 50, 35, 0.18)";
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 5;
+      ctx.drawImage(this.jiwooWalkerImg, -48, -68, 96, 122);
+      ctx.restore();
     }
 
-    // 보행기 상단 트레이
-    ctx.fillStyle = "#fff5f7";
-    ctx.strokeStyle = "#d97795";
-    ctx.lineWidth = 2.2;
-    this.roundRect(ctx, -30, 0, 60, 13, 7);
-    ctx.fill();
-    ctx.stroke();
-
     // 이름표
-    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
-    ctx.strokeStyle = "#e07a9a";
-    ctx.lineWidth = 1.6;
-    this.roundRect(ctx, -28, 36, 56, 16, 8);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+    ctx.strokeStyle = "#74b9ff";
+    ctx.lineWidth = 1.8;
+    this.roundRect(ctx, -30, 48, 60, 17, 8.5);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#a63a5c";
+    ctx.fillStyle = "#2b5876";
     ctx.font = "900 10px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("막내 지우", 0, 48);
+    ctx.fillText("막내 지우", 0, 60);
 
-    // 보채기 미션 말풍선 (클릭 유도!)
-    if (j.state === "fussy") {
+    // 상태별 표정 컷인 & 미션 말풍선
+    if (isBlackout && this.jiwooCryingImg && this.jiwooCryingImg.complete && this.jiwooCryingImg.naturalWidth > 0) {
+      // 정전 울음 (긴급!) 표정 말풍선
+      const p = 1 + Math.sin(time * 16) * 0.06;
+      ctx.save();
+      ctx.translate(22, -88);
+      ctx.scale(p, p);
+      ctx.fillStyle = "#eef2ff";
+      ctx.strokeStyle = "#5c7cfa";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.drawImage(this.jiwooCryingImg, -22, -21, 44, 38);
+      ctx.restore();
+    } else if (j.state === "fussy") {
+      // 보채기 미션: 표정 배지 + 클릭 유도 말풍선
       const pulse = 1 + Math.sin(time * 14) * 0.06;
       ctx.save();
-      ctx.translate(10, -56);
+      ctx.translate(26, -86);
       ctx.scale(pulse, pulse);
       ctx.fillStyle = "#fff0f6";
       ctx.strokeStyle = "#e63973";
       ctx.lineWidth = 2.4;
-      this.roundRect(ctx, -56, -18, 112, 30, 12);
+      this.roundRect(ctx, -64, -20, 136, 36, 14);
       ctx.fill();
       ctx.stroke();
+      if (this.jiwooFussyImg && this.jiwooFussyImg.complete && this.jiwooFussyImg.naturalWidth > 0) {
+        ctx.drawImage(this.jiwooFussyImg, -60, -18, 30, 32);
+      }
       ctx.fillStyle = "#c9184a";
       ctx.font = "900 11px sans-serif";
-      ctx.textAlign = "center";
+      ctx.textAlign = "left";
       const label = j.mission === "pacifier" ? "클릭! 쪽쪽이 주기" : `연타! 딸랑이 x${j.tapsLeft}`;
-      ctx.fillText(label, 0, 1);
+      ctx.fillText(label, -26, 2);
       ctx.restore();
+    } else if (j.happyTimer > 0) {
+      // 까르르 힐 발동 컷인 + 하트/별
+      const pop = 1 + Math.sin(time * 14) * 0.07;
+      ctx.save();
+      ctx.translate(24, -86);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = "#fff9db";
+      ctx.strokeStyle = "#ff8787";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (this.jiwooHappyImg && this.jiwooHappyImg.complete && this.jiwooHappyImg.naturalWidth > 0) {
+        ctx.drawImage(this.jiwooHappyImg, -19, -20, 38, 40);
+      }
+      ctx.restore();
+      ctx.fillStyle = "#ff6b9d";
+      ctx.font = "900 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("♥", -34 + Math.sin(time * 8) * 6, -54 - ((time * 24) % 18));
+      ctx.fillStyle = "#4ecdc4";
+      ctx.fillText("♥", 44 + Math.cos(time * 8) * 6, -48 - ((time * 24 + 9) % 18));
     }
 
     ctx.restore();
