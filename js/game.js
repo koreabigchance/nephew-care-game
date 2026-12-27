@@ -425,7 +425,7 @@
     eventGapTimer: 0,
     puppy: { active: false, x: 90, y: 470, targetX: 90, targetY: 470, facing: 1, walkPhase: 0, fetchCooldown: 5, carryingToy: null, needRescue: false, rescueTimer: 0, rescueCooldown: 12, peaceBuff: 0 },
     boss: { active: false, defeated: false, x: 225, y: 320, targetX: 225, targetY: 320, speed: 135, walkPhase: 0, hp: 12, maxHp: 12, actionTimer: 4, hitFlash: 0, stunTimer: 0, hypeTimer: 0 },
-    ara: { active: false, x: -80, y: 360, timer: 0, sprayTimer: 0, cooldown: 0 },
+    ara: { active: false, x: -80, y: 360, timer: 0, sprayTimer: 0, cooldown: 0, caughtTimer: 0 },
     screenPaints: [],
     robot: { active: false, x: 225, y: 540, timer: 0 },
     toastTimer: 0,
@@ -604,7 +604,8 @@
       y: 350,
       timer: 0,
       sprayTimer: 0,
-      cooldown: cfg.hasAra ? 7.5 : 999
+      cooldown: cfg.hasAra ? 7.5 : 999,
+      caughtTimer: 0
     };
     state.screenPaints = [];
     state.robot = { active: false, x: 225, y: 540, timer: 0 };
@@ -1120,9 +1121,17 @@
     // 4-4. 12단계+ 중간 보스 '낙서 대장 아라' 전체 화면 페인트 테러 AI
     if (state.stageConfig.hasAra) {
       const a = state.ara;
+      if (a.caughtTimer > 0) {
+        a.caughtTimer = Math.max(0, a.caughtTimer - dt);
+      }
       if (a.active) {
         a.timer -= dt;
-        a.x += 220 * dt;
+        a.x += 195 * dt;
+        // 움직이면서 무지개 페인트 물방울 파티클 흩날림
+        if (Math.random() < 0.45) {
+          const pColors = ["#ff6b9d", "#ffd93d", "#4ecdc4", "#a29bfe"];
+          addParticles(a.x + 25, a.y - 25, pColors[Math.floor(Math.random() * pColors.length)], 2);
+        }
         a.sprayTimer -= dt;
         if (a.sprayTimer <= 0 && state.screenPaints.length < 5) {
           a.sprayTimer = 0.42;
@@ -1439,14 +1448,15 @@
     state.pointer.lastX = pos.x;
     state.pointer.lastY = pos.y;
 
-    // -1. 최우선 레이어: 12단계+ 중간 보스 '아라' 본체 퇴치 또는 전체 화면 페인트 낙서 클릭 지우기!
-    if (state.ara.active && Math.hypot(pos.x - state.ara.x, pos.y - state.ara.y) < 62) {
+    // -1. 최우선 레이어: 12단계+ 중간 보스 '아라' 본체 퇴치 ('잡혔다!' 컷인 연출!)
+    if (state.ara.active && Math.hypot(pos.x - state.ara.x, pos.y - state.ara.y) < 88) {
       const ax = state.ara.x;
       const ay = state.ara.y;
       state.ara.active = false;
-      awardInstantCoins(50, ax, ay - 46);
+      state.ara.caughtTimer = 0.85;
+      awardInstantCoins(50, ax, ay - 62);
       addParticles(ax, ay, "#ff6b9d", 14);
-      addFloatText(ax, ay - 22, "아라: 앗 잡혔다!", "#d63384");
+      addParticles(ax, ay, "#ffd93d", 10);
       registerCombo(ax, ay);
       window.soundManager.playBossHit();
       return;
