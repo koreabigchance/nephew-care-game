@@ -320,6 +320,16 @@
   const btnReplayOpening = document.getElementById("btn-replay-opening");
 
   const overlayTitle = document.getElementById("overlay-title");
+  const overlayNickname = document.getElementById("overlay-nickname");
+  const inputNickname = document.getElementById("input-nickname");
+  const btnCheckNickname = document.getElementById("btn-check-nickname");
+  const btnSaveNickname = document.getElementById("btn-save-nickname");
+  const nicknameMsg = document.getElementById("nickname-msg");
+  const overlayRanking = document.getElementById("overlay-ranking");
+  const rankingMySummary = document.getElementById("ranking-my-summary");
+  const rankingList = document.getElementById("ranking-list");
+  const rankingModeNote = document.getElementById("ranking-mode-note");
+  const btnCloseRanking = document.getElementById("btn-close-ranking");
   const overlayGuide = document.getElementById("overlay-guide");
   const guideCaretakerBadge = document.getElementById("guide-caretaker-badge");
   const chkSkipGuide = document.getElementById("chk-skip-guide");
@@ -346,7 +356,10 @@
 
   function defaultSave() {
     return {
+      nickname: "",
       stage: 1,
+      maxClearedStage: 0,
+      maxCombo: 0,
       coins: 0,
       caretaker: "uncle",
       skipGuide: false,
@@ -372,7 +385,10 @@
         }
         return {
           ...base,
+          nickname: typeof p.nickname === "string" ? p.nickname.trim() : "",
           stage: p.stage || 1,
+          maxClearedStage: Math.max(Number(p.maxClearedStage) || 0, Math.max(0, (p.stage || 1) - 1)),
+          maxCombo: Number(p.maxCombo) || 0,
           coins: p.coins || 0,
           caretaker: p.caretaker === "aunt" ? "aunt" : "uncle",
           skipGuide: Boolean(p.skipGuide),
@@ -539,6 +555,10 @@
   function registerCombo(x, y) {
     state.combo += 1;
     state.comboTimer = 5.0;
+    if (state.combo > (saveData.maxCombo || 0)) {
+      saveData.maxCombo = state.combo;
+      persistSave();
+    }
     if (state.combo >= 2) {
       window.soundManager.playComboHit(state.combo);
     }
@@ -715,6 +735,8 @@
     }
 
     overlayTitle.classList.add("hidden");
+    overlayNickname.classList.add("hidden");
+    overlayRanking.classList.add("hidden");
     overlayGuide.classList.add("hidden");
     overlayResult.classList.add("hidden");
     overlayShop.classList.add("hidden");
@@ -1509,10 +1531,12 @@
 
       const reward = state.stageConfig.rewardBase + stars * 40;
       saveData.coins += reward;
+      saveData.maxClearedStage = Math.max(saveData.maxClearedStage || 0, state.stageConfig.stage);
       if (state.stageConfig.stage >= saveData.stage) {
         saveData.stage = state.stageConfig.stage + 1;
       }
       persistSave();
+      syncMyRankingScore();
 
       resultTitle.textContent = `${state.stageConfig.stage}단계 방어 성공!`;
       resultDesc.textContent =
@@ -1527,6 +1551,7 @@
       const pityReward = 40;
       saveData.coins += pityReward;
       persistSave();
+      syncMyRankingScore();
 
       resultTitle.textContent = "방어 실패...";
       resultDesc.textContent = failReason;
@@ -2554,6 +2579,127 @@
   window.addEventListener("pointerdown", unlockOpeningVideoSoundOnce, { passive: true });
   window.addEventListener("keydown", unlockOpeningVideoSoundOnce, { passive: true });
 
+  function syncMyRankingScore() {
+    if (!saveData.nickname || !window.rankingManager) return;
+    window.rankingManager.submitScore({
+      nickname: saveData.nickname,
+      caretaker: saveData.caretaker,
+      maxStage: saveData.maxClearedStage || 0,
+      maxCombo: saveData.maxCombo || 0
+    });
+  }
+
+  // 닉네임 중복 확인 & 등록 모달
+  let currentRankingTab = "stage";
+
+  function openNicknameModal() {
+    nicknameMsg.textContent = "";
+    nicknameMsg.className = "nickname-msg";
+    inputNickname.value = saveData.nickname || "";
+    overlayNickname.classList.remove("hidden");
+    setTimeout(() => inputNickname.focus(), 80);
+  }
+
+  async function handleCheckNickname() {
+    if (!window.rankingManager) return;
+    window.soundManager.playButtonClick();
+    nicknameMsg.textContent = "중복 확인 중...";
+    nicknameMsg.className = "nickname-msg";
+    const res = await window.rankingManager.checkNicknameAvailable(inputNickname.value);
+    nicknameMsg.textContent = res.message;
+    nicknameMsg.className = "nickname-msg " + (res.available ? "ok" : "err");
+  }
+
+  async function handleSaveNickname() {
+    if (!window.rankingManager) return;
+    window.soundManager.playButtonClick();
+    btnSaveNickname.disabled = true;
+    nicknameMsg.textContent = "닉네임 등록 중...";
+    nicknameMsg.className = "nickname-msg";
+    const res = await window.rankingManager.registerNickname(
+      inputNickname.value,
+      saveData.caretaker,
+      saveData.maxClearedStage || 0,
+      saveData.maxCombo || 0
+    );
+    btnSaveNickname.disabled = false;
+    if (!res.ok) {
+      nicknameMsg.textContent = res.message;
+      nicknameMsg.className = "nickname-msg err";
+      return;
+    }
+    saveData.nickname = res.nickname;
+    persistSave();
+    window.soundManager.playCoinBuy();
+    overlayNickname.classList.add("hidden");
+    overlayTitle.classList.remove("hidden");
+  }
+
+  btnCheckNickname.addEventListener("click", handleCheckNickname);
+  btnSaveNickname.addEventListener("click", handleSaveNickname);
+  inputNickname.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") handleSaveNickname();
+  });
+
+  // 2종 순위표 (최고 단계 TOP 10 / 최고 콤보 TOP 10)
+  async function openRanking(tab = currentRankingTab) {
+    if (!window.rankingManager) return;
+    currentRankingTab = tab;
+    syncMyRankingScore();
+    const myNick = saveData.nickname || "미등록";
+    rankingMySummary.textContent = `내 닉네임: ${myNick} | 최고 ${saveData.maxClearedStage || 0}단계 | 최고 ${saveData.maxCombo || 0}콤보`;
+
+    document.querySelectorAll(".ranking-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.rankTab === tab);
+    });
+
+    rankingList.innerHTML = `<div class="rank-row"><span>순위 불러오는 중...</span></div>`;
+    rankingModeNote.textContent = window.rankingManager.isCloudMode()
+      ? "실시간 전체 유저 순위표 연동 중"
+      : "현재 기기 내 순위표 모드 (클라우드 DB 연동 시 전체 유저 실시간 경쟁 지원)";
+    overlayRanking.classList.remove("hidden");
+
+    const rows = await window.rankingManager.fetchTop10(tab);
+    rankingList.innerHTML = "";
+    rows.forEach((r, idx) => {
+      const isMe = saveData.nickname && r.nickname.toLowerCase() === saveData.nickname.toLowerCase();
+      const div = document.createElement("div");
+      div.className = "rank-row" + (isMe ? " is-me" : "");
+      const topClass = idx === 0 ? "top-1" : idx === 1 ? "top-2" : idx === 2 ? "top-3" : "";
+      const roleLabel = r.caretaker === "aunt" ? "고모" : "삼촌";
+      const scoreText = tab === "combo" ? `${r.maxCombo} 콤보` : `${r.maxStage} 단계`;
+      div.innerHTML = `
+        <div class="rank-left">
+          <span class="rank-num ${topClass}">${idx + 1}</span>
+          <span class="rank-nick">${r.nickname}</span>
+          <span class="rank-role-tag">${roleLabel}</span>
+        </div>
+        <span class="rank-score">${scoreText}</span>
+      `;
+      rankingList.appendChild(div);
+    });
+  }
+
+  document.querySelectorAll(".ranking-tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      window.soundManager.playButtonClick();
+      openRanking(t.dataset.rankTab);
+    });
+  });
+
+  document.getElementById("btn-open-ranking-title").addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    openRanking("stage");
+  });
+  document.getElementById("btn-open-ranking-result").addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    openRanking("stage");
+  });
+  btnCloseRanking.addEventListener("click", () => {
+    window.soundManager.playButtonClick();
+    overlayRanking.classList.add("hidden");
+  });
+
   function finishOpening() {
     if (openingClosed) return;
     openingClosed = true;
@@ -2567,7 +2713,11 @@
     setTimeout(() => {
       overlayOpening.classList.add("hidden");
       overlayOpening.classList.remove("fade-out");
-      overlayTitle.classList.remove("hidden");
+      if (!saveData.nickname) {
+        openNicknameModal();
+      } else {
+        overlayTitle.classList.remove("hidden");
+      }
     }, 380);
   }
 
